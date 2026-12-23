@@ -107,6 +107,8 @@ public enum MenuBarFormat: String, Codable, Sendable, CaseIterable, Identifiable
     case percentAndCost
     case percentOnly
     case costOnly
+    case notchCompact
+    case icon
 
     public var id: String { rawValue }
 
@@ -115,7 +117,21 @@ public enum MenuBarFormat: String, Codable, Sendable, CaseIterable, Identifiable
         case .percentAndCost: return "Percent + cost"
         case .percentOnly: return "Percent only"
         case .costOnly: return "Cost only"
+        case .notchCompact: return "Notch compact"
+        case .icon: return "Icon only"
         }
+    }
+
+    public var usesTemplateIcon: Bool { self == .icon }
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = MenuBarFormat(rawValue: raw) ?? .notchCompact
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
@@ -245,7 +261,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var manuals: [ManualAccount]
 
     public init(
-        menuBarFormat: MenuBarFormat = .percentAndCost,
+        menuBarFormat: MenuBarFormat = .notchCompact,
         refreshIntervalSeconds: Int = 300,
         monthlyBudgetUSD: Double? = nil,
         budgetNotificationsEnabled: Bool = false,

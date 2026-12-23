@@ -8,7 +8,7 @@ MainActor.assumeIsolated {
     let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
-    app.run()
+    withExtendedLifetime(delegate) { app.run() }
 }
 #else
 print("AITokenBar is a macOS 14+ menu bar app. Build and run it on macOS.")

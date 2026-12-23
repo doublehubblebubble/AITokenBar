@@ -24,7 +24,25 @@ public enum MenuBarLabel {
         case .costOnly:
             if let cost { return UsageFormat.usd(cost) }
             return "AI"
+        case .notchCompact:
+            switch (percent, cost) {
+            case let (p?, c?):
+                return "\(UsageFormat.percent(p)) \(UsageFormat.usdWhole(c))"
+            case let (p?, nil):
+                return UsageFormat.percent(p)
+            case let (nil, c?):
+                return UsageFormat.usdWhole(c)
+            default:
+                return "AI"
+            }
+        case .icon:
+            return ""
         }
+    }
+
+    /// Full figures for the tooltip and popover; the bar itself stays short.
+    public static func detailText(snapshot: UsageSnapshot) -> String {
+        text(snapshot: snapshot, format: .percentAndCost)
     }
 
     public static func tightestPercent(_ accounts: [AccountUsage]) -> Double? {

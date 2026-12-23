@@ -10,6 +10,23 @@ final class MenuBarAndSettingsTests: XCTestCase {
         XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentAndCost), "68% · $12.50")
         XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentOnly), "68%")
         XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .costOnly), "$12.50")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "68% $13")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .icon), "")
+        XCTAssertEqual(MenuBarLabel.detailText(snapshot: snapshot), "68% · $12.50")
+        XCTAssertEqual(AppSettings.default.menuBarFormat, .notchCompact)
+    }
+
+    func testNotchCompactWholeDollarsAndDecodeFallback() throws {
+        let snapshot = UsageSnapshot(accounts: [
+            AccountUsage(id: "a", name: "A", tier: .api, percentUsed: 62, costUSD: 651.62, detail: "62%")
+        ])
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "62% $652")
+        XCTAssertEqual(UsageFormat.usdWhole(651.62), "$652")
+
+        let decoded = try JSONDecoder().decode(MenuBarFormat.self, from: Data(#""futureFormat""#.utf8))
+        XCTAssertEqual(decoded, .notchCompact)
+        let legacy = try JSONDecoder().decode(MenuBarFormat.self, from: Data(#""percentAndCost""#.utf8))
+        XCTAssertEqual(legacy, .percentAndCost)
     }
 
     func testProgressTintThresholds() {

@@ -5,6 +5,8 @@ import AITokenBarCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let statusItemAutosaveName = "AITokenBar.statusItem.v1"
+
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private var settingsWindow: NSWindow?
@@ -12,6 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var refreshTimer: Timer?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var lastRenderedTitle: String?
+    private var lastRenderedIconOnly = false
+    private var statusFontApplied = false
+
+    var isLikelyOverflowed: Bool {
+        statusItem?.button?.window?.frame.isEmpty == true
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         store.loadCachedState()
@@ -31,6 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let positionKey = "NSStatusItem Preferred Position \(Self.statusItemAutosaveName)"
+        if UserDefaults.standard.object(forKey: positionKey) == nil {
+            UserDefaults.standard.set(Float(1.0), forKey: positionKey)
+        }
+        item.autosaveName = Self.statusItemAutosaveName
+        item.isVisible = true
         item.button?.target = self
         item.button?.action = #selector(togglePopover(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -97,16 +112,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func updateStatusTitle() {
+        guard let button = statusItem?.button else { return }
+        if !statusFontApplied {
+            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+            statusFontApplied = true
+        }
+
+        let format = store.settings.menuBarFormat
         let stale = RefreshPolicy.isStale(
             updatedAt: store.snapshot.updatedAt,
             interval: RefreshPolicy.intervalSeconds(store.settings.refreshIntervalSeconds)
         )
-        var title = MenuBarLabel.text(snapshot: store.snapshot, format: store.settings.menuBarFormat)
-        if stale && store.snapshot.updatedAt.timeIntervalSince1970 > 0 {
+        var title = MenuBarLabel.text(snapshot: store.snapshot, format: format)
+        if stale && store.snapshot.updatedAt.timeIntervalSince1970 > 0 && format != .icon && format != .notchCompact {
             title += " ·"
         }
-        statusItem?.button?.title = title
-        statusItem?.button?.toolTip = store.statusLine
+        let iconOnly = format.usesTemplateIcon
+        let detail = MenuBarLabel.detailText(snapshot: store.snapshot)
+        var tooltip = detail == "AI" ? store.statusLine : "\(detail) · \(store.statusLine)"
+        if stale && store.snapshot.updatedAt.timeIntervalSince1970 > 0 {
+            tooltip = "Stale · \(tooltip)"
+        }
+
+        if title == lastRenderedTitle && iconOnly == lastRenderedIconOnly {
+            button.toolTip = tooltip
+            return
+        }
+
+        if iconOnly {
+            if button.image == nil {
+                let image = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "AITokenBar")
+                image?.isTemplate = true
+                button.image = image
+            }
+            button.imagePosition = .imageOnly
+            button.title = ""
+        } else {
+            button.image = nil
+            button.imagePosition = .noImage
+            button.title = title
+        }
+        button.toolTip = tooltip
+        lastRenderedTitle = title
+        lastRenderedIconOnly = iconOnly
     }
 
     private func scheduleTimer() {

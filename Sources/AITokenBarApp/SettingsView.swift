@@ -21,6 +21,18 @@ struct SettingsView: View {
                         Text(format.title).tag(format)
                     }
                 }
+                .onChange(of: store.settings.menuBarFormat) { _, _ in
+                    onChange()
+                }
+                if NSAppDelegate.shared?.isLikelyOverflowed == true {
+                    Text("On macOS 27, if AITokenBar is hidden behind «, click « and Command-drag it right. Also confirm System Settings → Menu Bar → Allow in the Menu Bar is on.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Notched displays: keep the label compact. If the item sits behind «, Command-drag it right.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 Picker("Refresh", selection: $store.settings.refreshIntervalSeconds) {
                     Text("1 min").tag(60)
                     Text("5 min").tag(300)

@@ -32,6 +32,10 @@ public enum UsageFormat {
         String(format: "$%.2f", value)
     }
 
+    public static func usdWhole(_ value: Double) -> String {
+        String(format: "$%.0f", value.rounded())
+    }
+
     public static func percent(_ value: Double) -> String {
         String(format: "%.0f%%", value)
     }
