@@ -1,0 +1,57 @@
+import XCTest
+@testable import AITokenBarCore
+
+final class MenuBarAndSettingsTests: XCTestCase {
+    func testMenuBarFormats() {
+        let snapshot = UsageSnapshot(accounts: [
+            AccountUsage(id: "a", name: "A", tier: .local, percentUsed: 68, costUSD: 11.40, detail: "68%"),
+            AccountUsage(id: "b", name: "B", tier: .api, percentUsed: 20, costUSD: 1.10, detail: "$1.10")
+        ])
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentAndCost), "68% · $12.50")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentOnly), "68%")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .costOnly), "$12.50")
+    }
+
+    func testProgressTintThresholds() {
+        XCTAssertEqual(ProgressTint.from(percent: 64), .normal)
+        XCTAssertEqual(ProgressTint.from(percent: 65), .warning)
+        XCTAssertEqual(ProgressTint.from(percent: 85), .danger)
+    }
+
+    func testSettingsExportRoundTripHasNoSecretFields() throws {
+        var settings = AppSettings.default
+        settings.monthlyBudgetUSD = 25
+        settings.ollamaBaseURL = "http://localhost:11434"
+        let data = try SettingsIO.exportData(settings)
+        let json = String(data: data, encoding: .utf8) ?? ""
+        XCTAssertFalse(json.lowercased().contains("secret"))
+        XCTAssertFalse(json.lowercased().contains("apikey"))
+        XCTAssertFalse(json.lowercased().contains("api_key"))
+        let imported = try SettingsIO.importSettings(data)
+        XCTAssertEqual(imported.monthlyBudgetUSD, 25)
+        XCTAssertEqual(imported.refreshIntervalSeconds, 300)
+    }
+
+    func testDisabledProvidersAreOmittedFromCatalog() {
+        var settings = AppSettings.default
+        settings.providers = settings.providers.map { ProviderToggle(id: $0.id, enabled: false) }
+        settings.manuals = settings.manuals.map {
+            var copy = $0
+            copy.enabled = false
+            return copy
+        }
+        let providers = ProviderCatalog.makeEnabled(
+            settings: settings,
+            credentials: EmptyCredentials(),
+            transport: MockTransport(),
+            storage: AppStoragePaths(directory: FileManager.default.temporaryDirectory)
+        )
+        XCTAssertTrue(providers.isEmpty)
+    }
+
+    func testRefreshPolicyBounds() {
+        XCTAssertEqual(RefreshPolicy.intervalSeconds(10), 60)
+        XCTAssertEqual(RefreshPolicy.intervalSeconds(300), 300)
+        XCTAssertGreaterThanOrEqual(RefreshPolicy.tolerance(for: 300), 15)
+    }
+}
