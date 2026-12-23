@@ -7,20 +7,29 @@ final class MenuBarAndSettingsTests: XCTestCase {
             AccountUsage(id: "a", name: "A", tier: .local, percentUsed: 68, costUSD: 11.40, detail: "68%"),
             AccountUsage(id: "b", name: "B", tier: .api, percentUsed: 20, costUSD: 1.10, detail: "$1.10")
         ])
-        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentAndCost), "68% · $12.50")
-        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentOnly), "68%")
-        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .costOnly), "$12.50")
-        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "68% $13")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentAndCost), "AI 68% · $12.50")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .percentOnly), "AI 68%")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .costOnly), "AI $12.50")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "AI 68% $13")
         XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .icon), "")
-        XCTAssertEqual(MenuBarLabel.detailText(snapshot: snapshot), "68% · $12.50")
+        XCTAssertEqual(MenuBarLabel.detailText(snapshot: snapshot), "AI 68% · $12.50")
+        XCTAssertFalse(MenuBarLabel.detailText(snapshot: snapshot).hasPrefix("AI AI"))
         XCTAssertEqual(AppSettings.default.menuBarFormat, .notchCompact)
+
+        let empty = UsageSnapshot(accounts: [])
+        XCTAssertEqual(MenuBarLabel.text(snapshot: empty, format: .percentAndCost), "AI")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: empty, format: .percentOnly), "AI")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: empty, format: .costOnly), "AI")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: empty, format: .notchCompact), "AI")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: empty, format: .icon), "")
+        XCTAssertEqual(MenuBarLabel.detailText(snapshot: empty), "AI")
     }
 
     func testNotchCompactWholeDollarsAndDecodeFallback() throws {
         let snapshot = UsageSnapshot(accounts: [
             AccountUsage(id: "a", name: "A", tier: .api, percentUsed: 62, costUSD: 651.62, detail: "62%")
         ])
-        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "62% $652")
+        XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "AI 62% $652")
         XCTAssertEqual(UsageFormat.usdWhole(651.62), "$652")
 
         let decoded = try JSONDecoder().decode(MenuBarFormat.self, from: Data(#""futureFormat""#.utf8))

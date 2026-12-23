@@ -10,28 +10,28 @@ public enum MenuBarLabel {
         case .percentAndCost:
             switch (percent, cost) {
             case let (p?, c?):
-                return "\(UsageFormat.percent(p)) · \(UsageFormat.usd(c))"
+                return labeled("\(UsageFormat.percent(p)) · \(UsageFormat.usd(c))")
             case let (p?, nil):
-                return UsageFormat.percent(p)
+                return labeled(UsageFormat.percent(p))
             case let (nil, c?):
-                return UsageFormat.usd(c)
+                return labeled(UsageFormat.usd(c))
             default:
                 return "AI"
             }
         case .percentOnly:
-            if let percent { return UsageFormat.percent(percent) }
+            if let percent { return labeled(UsageFormat.percent(percent)) }
             return "AI"
         case .costOnly:
-            if let cost { return UsageFormat.usd(cost) }
+            if let cost { return labeled(UsageFormat.usd(cost)) }
             return "AI"
         case .notchCompact:
             switch (percent, cost) {
             case let (p?, c?):
-                return "\(UsageFormat.percent(p)) \(UsageFormat.usdWhole(c))"
+                return labeled("\(UsageFormat.percent(p)) \(UsageFormat.usdWhole(c))")
             case let (p?, nil):
-                return UsageFormat.percent(p)
+                return labeled(UsageFormat.percent(p))
             case let (nil, c?):
-                return UsageFormat.usdWhole(c)
+                return labeled(UsageFormat.usdWhole(c))
             default:
                 return "AI"
             }
@@ -43,6 +43,11 @@ public enum MenuBarLabel {
     /// Full figures for the tooltip and popover; the bar itself stays short.
     public static func detailText(snapshot: UsageSnapshot) -> String {
         text(snapshot: snapshot, format: .percentAndCost)
+    }
+
+    /// Prefix once so the bar reads as AI usage. Empty figures stay `"AI"`.
+    private static func labeled(_ figures: String) -> String {
+        "AI \(figures)"
     }
 
     public static func tightestPercent(_ accounts: [AccountUsage]) -> Double? {

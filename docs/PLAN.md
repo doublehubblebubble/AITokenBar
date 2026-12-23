@@ -17,7 +17,7 @@ AITokenBarCoreTests  Synthetic fixtures only. Runs on Linux and macOS.
 `MenuBarExtra(.window)` keeps a SwiftUI scene alive and is harder to tear down. This app uses:
 
 - `NSStatusItem` for the short menu bar label, with `autosaveName`, `isVisible = true`, and a first-seen preferred position toward the right edge. Existing Command-drag order is never overwritten.
-- Default label is notch-compact (`62% $652`); icon-only uses a template SF Symbol. Full figures stay in the tooltip and popover.
+- Default label is notch-compact (`AI 62% $652`), drawn as a template image with a thin rounded-rectangle outline around the `AI` prefix and values. Icon-only uses a bare template SF Symbol. Full figures stay in the tooltip and popover.
 - Overflow is detected read-only from an empty status-item window frame. No extra polling timer.
 - `NSPopover` whose `NSHostingController` is created on open and released on close (`contentViewController = nil`).
 - No animations, no charts, no background SwiftUI rendering while the popover is closed.
@@ -64,7 +64,7 @@ HTTP goes through `HTTPTransport` so tests inject a mock. No live network in uni
 - Claude Code dedup by `message.id`.
 - Codex `rate_limits` primary/secondary windows and last-good snapshot.
 - Mock HTTP for Ollama, OpenAI, Anthropic, RunPod success and error paths.
-- Menu bar label formats, including notch-compact whole-dollar text and unknown-format decode fallback; progress tint thresholds (65% / 85%); settings export strips nothing secret because secrets are never in settings.
+- Menu bar label formats, including the `AI` prefix, notch-compact whole-dollar text, empty-figure `"AI"` (never `"AI AI"`), and unknown-format decode fallback. The subtle template border is AppKit-only and is smoke-built with the macOS app. Progress tint thresholds (65% / 85%); settings export strips nothing secret because secrets are never in settings.
 - Privacy scan in CI: API key prefixes, emails, RFC1918 addresses.
 
 macOS UI is smoke-built with `scripts/build-app.sh` on a Mac. Linux runs core tests only. CI uses a current GitHub-hosted macOS runner (`macos-15`) because the `macos-14` image was retired in November 2026; the app still targets macOS 14+.

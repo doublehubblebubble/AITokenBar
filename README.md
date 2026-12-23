@@ -4,7 +4,7 @@ Ultra-lightweight macOS 14+ menu bar tracker for AI usage. Local-first, zero thi
 
 ## What it shows
 
-- A short menu bar label: notch compact (default), percent + cost, percent only, cost only, or icon only.
+- A short menu bar label prefixed with `AI` and framed by a thin outline (for example `AI 62% $652`): notch compact (default), percent + cost, percent only, cost only, or icon only.
 - A compact popover listing enabled accounts with a thin progress bar, the key figure, and the reset time in your local timezone.
 - A small Settings window for providers, refresh interval, optional monthly budget, Launch at Login, and JSON settings export/import.
 
@@ -47,7 +47,7 @@ Manual percent, reset time, and a link to the official dashboard.
 
 ## Notched displays and macOS 27
 
-The default label is compact so it is less likely to be collapsed by `MenuBarAgent`. If AITokenBar is hidden behind the `«` overflow chevron, click `«` and Command-drag the item toward the right. Also confirm **System Settings → Menu Bar → Allow in the Menu Bar** is enabled for AITokenBar.
+The default label is compact (`AI 62% $652`, with a thin outline) so it is less likely to be collapsed by `MenuBarAgent`. If AITokenBar is hidden behind the `«` overflow chevron, click `«` and Command-drag the item toward the right. Also confirm **System Settings → Menu Bar → Allow in the Menu Bar** is enabled for AITokenBar.
 
 ## Build and run
 

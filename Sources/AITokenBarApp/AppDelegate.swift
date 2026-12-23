@@ -16,7 +16,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wakeObserver: NSObjectProtocol?
     private var lastRenderedTitle: String?
     private var lastRenderedIconOnly = false
-    private var statusFontApplied = false
 
     var isLikelyOverflowed: Bool {
         statusItem?.button?.window?.frame.isEmpty == true
@@ -113,10 +112,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func updateStatusTitle() {
         guard let button = statusItem?.button else { return }
-        if !statusFontApplied {
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-            statusFontApplied = true
-        }
 
         let format = store.settings.menuBarFormat
         let stale = RefreshPolicy.isStale(
@@ -140,21 +135,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if iconOnly {
-            if button.image == nil {
-                let image = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "AITokenBar")
-                image?.isTemplate = true
-                button.image = image
-            }
+            let image = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "AITokenBar")
+            image?.isTemplate = true
+            button.image = image
             button.imagePosition = .imageOnly
             button.title = ""
+            button.setAccessibilityTitle("AITokenBar")
         } else {
-            button.image = nil
-            button.imagePosition = .noImage
-            button.title = title
+            let image = Self.framedLabelImage(title: title)
+            button.image = image
+            button.imagePosition = .imageOnly
+            button.title = ""
+            button.setAccessibilityTitle(title)
         }
         button.toolTip = tooltip
         lastRenderedTitle = title
         lastRenderedIconOnly = iconOnly
+    }
+
+    /// Template image so the `AI` prefix and figures sit in one thin rounded frame.
+    /// Regenerated only when the title changes. Template tint follows light/dark menu bars.
+    private static func framedLabelImage(title: String) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: NSColor.black
+        ]
+        let textSize = (title as NSString).size(withAttributes: attributes)
+        let height: CGFloat = 18
+        let horizontalPadding: CGFloat = 5
+        let lineWidth: CGFloat = 0.75
+        let cornerRadius: CGFloat = 4
+        let width = ceil(textSize.width) + horizontalPadding * 2
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+            let inset = lineWidth / 2
+            let borderRect = rect.insetBy(dx: inset, dy: inset)
+            let path = NSBezierPath(roundedRect: borderRect, xRadius: cornerRadius, yRadius: cornerRadius)
+            path.lineWidth = lineWidth
+            NSColor.black.withAlphaComponent(0.45).setStroke()
+            path.stroke()
+
+            let textOrigin = NSPoint(
+                x: (rect.width - textSize.width) / 2,
+                y: (rect.height - textSize.height) / 2
+            )
+            (title as NSString).draw(at: textOrigin, withAttributes: attributes)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = title
+        return image
     }
 
     private func scheduleTimer() {
