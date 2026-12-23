@@ -65,4 +65,4 @@ HTTP goes through `HTTPTransport` so tests inject a mock. No live network in uni
 - Menu bar label formats, progress tint thresholds (65% / 85%), settings export strips nothing secret because secrets are never in settings.
 - Privacy scan in CI: API key prefixes, emails, RFC1918 addresses.
 
-macOS UI is smoke-built with `scripts/build-app.sh` on a Mac. Linux runs core tests only.
+macOS UI is smoke-built with `scripts/build-app.sh` on a Mac. Linux runs core tests only. CI uses a current GitHub-hosted macOS runner (`macos-15`) because the `macos-14` image was retired in November 2026; the app still targets macOS 14+.
