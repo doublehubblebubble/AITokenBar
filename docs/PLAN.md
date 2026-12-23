@@ -22,7 +22,14 @@ AITokenBarCoreTests  Synthetic fixtures only. Runs on Linux and macOS.
 - `NSPopover` whose `NSHostingController` is created on open and released on close (`contentViewController = nil`).
 - No animations, no charts, no background SwiftUI rendering while the popover is closed.
 
-Settings is a single `NSWindow` created on demand.
+Settings is a single resizable `NSWindow` created on demand, with a grouped scrolling form and a sticky Save / Re-detect bar.
+
+## UX polish (this pass)
+
+- Settings uses a grouped form so every section stays reachable, with short labels and wrapped helper text.
+- New users start with zero-key local detection: Claude Code, Codex CLI, optional Orca, and Ollama (default off). Manual web subscriptions and org API keys stay collapsed.
+- Optional Orca reads `account list --json` only during the existing refresh. Missing Orca is silent. Quota rows stay in the popover; the menu bar still prefers local CLI percent and cost.
+- RunPod is removed from defaults and the Settings UI. Older `settings.json` files that still mention `runpod` or omit `orca` continue to load.
 
 ### Persistence
 
@@ -47,14 +54,14 @@ API keys live only in the macOS Keychain (`Security.framework`). Settings export
 
 ## Providers
 
-**Tier 1 (local, no keys)**  
-Claude Code `~/.claude/projects/**/*.jsonl`, Codex CLI `$CODEX_HOME/sessions` or `~/.codex/sessions`, Ollama `GET /api/ps` + `/api/tags` (default `http://localhost:11434`).
+**Detected on this Mac (zero keys)**  
+Claude Code `~/.claude/projects/**/*.jsonl`, Codex CLI `$CODEX_HOME/sessions` or `~/.codex/sessions`, optional Orca `account list --json` when the local CLI is installed, and Ollama `GET /api/ps` + `/api/tags` (default off, `http://localhost:11434`). Missing Orca is skipped with no error row.
 
-**Tier 2 (Keychain BYOK, read-only)**  
-OpenAI Org Usage/Costs, Anthropic Org usage/cost reports, RunPod GraphQL `myself { clientBalance currentSpendPerHr }`, prepaid ledger (manual balance). Individual accounts without an Org Admin key cannot use the OpenAI/Anthropic org APIs; the UI points them at Tier 1 or Tier 3.
+**Manual web subscriptions**  
+Cursor, ChatGPT, Claude, and Grok percent, reset time, and dashboard link. Collapsed by default.
 
-**Tier 3**  
-Manual percent slider, reset cycle, official dashboard link.
+**Advanced read-only API keys**  
+OpenAI Org Usage/Costs and Anthropic Org usage/cost reports. Optional prepaid ledger. Individual subscriptions do not need these keys.
 
 HTTP goes through `HTTPTransport` so tests inject a mock. No live network in unit tests.
 
@@ -63,7 +70,8 @@ HTTP goes through `HTTPTransport` so tests inject a mock. No live network in uni
 - Incremental resume: unchanged file parses 0 bytes; one appended line parses only that line; truncated file resets the cursor.
 - Claude Code dedup by `message.id`.
 - Codex `rate_limits` primary/secondary windows and last-good snapshot.
-- Mock HTTP for Ollama, OpenAI, Anthropic, RunPod success and error paths.
+- Mock HTTP for Ollama, OpenAI, and Anthropic success and error paths.
+- Orca JSON parsing, absent or malformed Orca output, default provider toggles, legacy settings migration, and local detection helpers.
 - Menu bar label formats, including the `AI` prefix, notch-compact whole-dollar text, empty-figure `"AI"` (never `"AI AI"`), and unknown-format decode fallback. The subtle template border is AppKit-only and is smoke-built with the macOS app. Progress tint thresholds (65% / 85%); settings export strips nothing secret because secrets are never in settings.
 - Privacy scan in CI: API key prefixes, emails, RFC1918 addresses.
 

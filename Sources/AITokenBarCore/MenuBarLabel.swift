@@ -3,8 +3,9 @@ import Foundation
 public enum MenuBarLabel {
     public static func text(snapshot: UsageSnapshot, format: MenuBarFormat) -> String {
         let enabled = snapshot.accounts.filter { $0.status != .disabled }
-        let percent = tightestPercent(enabled)
-        let cost = totalCost(enabled)
+        let figures = labelAccounts(enabled)
+        let percent = tightestPercent(figures)
+        let cost = totalCost(figures)
 
         switch format {
         case .percentAndCost:
@@ -48,6 +49,19 @@ public enum MenuBarLabel {
     /// Prefix once so the bar reads as AI usage. Empty figures stay `"AI"`.
     private static func labeled(_ figures: String) -> String {
         "AI \(figures)"
+    }
+
+    /// Prefer local CLI percent and cost so Orca quota rows do not widen the bar.
+    public static func labelAccounts(_ accounts: [AccountUsage]) -> [AccountUsage] {
+        let cli = accounts.filter { $0.id == ProviderID.claudeCode || $0.id == ProviderID.codexCLI }
+        if cli.contains(where: { $0.percentUsed != nil || $0.costUSD != nil }) {
+            return cli
+        }
+        let withoutOrca = accounts.filter { !$0.id.hasPrefix("orca:") }
+        if withoutOrca.contains(where: { $0.percentUsed != nil || $0.costUSD != nil }) {
+            return withoutOrca
+        }
+        return accounts
     }
 
     public static func tightestPercent(_ accounts: [AccountUsage]) -> Double? {

@@ -16,6 +16,11 @@ public protocol UsageProvider: Sendable, Identifiable {
     func fetch() async -> AccountUsage
 }
 
+/// Providers that can emit several popover rows from one refresh, such as Orca.
+public protocol MultiAccountProvider: UsageProvider {
+    func fetchAccounts() async -> [AccountUsage]
+}
+
 public enum UsageFormat {
     public static func tokens(_ counts: TokenCounts) -> String {
         let total = counts.total

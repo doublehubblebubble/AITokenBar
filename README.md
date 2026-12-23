@@ -6,7 +6,7 @@ Ultra-lightweight macOS 14+ menu bar tracker for AI usage. Local-first, zero thi
 
 - A short menu bar label prefixed with `AI` and framed by a thin outline (for example `AI 62% $652`): notch compact (default), percent + cost, percent only, cost only, or icon only.
 - A compact popover listing enabled accounts with a thin progress bar, the key figure, and the reset time in your local timezone.
-- A small Settings window for providers, refresh interval, optional monthly budget, Launch at Login, and JSON settings export/import.
+- A Settings window that starts with local detection, then optional manual subscriptions and org API keys.
 
 No charts, no multi-tab dashboard, no Electron.
 
@@ -19,24 +19,23 @@ No charts, no multi-tab dashboard, no Electron.
 
 ## Providers
 
-**Tier 1 — local, no keys**
+**Detected on this Mac — no API keys**
 
 - Claude Code: incremental read of `~/.claude/projects/**/*.jsonl`
 - Codex CLI: `$CODEX_HOME/sessions/**/*.jsonl` or `~/.codex/sessions/**/*.jsonl`, including `token_count.rate_limits`
-- Ollama: `GET /api/ps` and `GET /api/tags` (default `http://localhost:11434`)
+- Orca, if installed: `account list --json` for Antigravity, Grok, Cursor, and related local quotas
+- Ollama: off by default. When enabled, `GET /api/ps` and `GET /api/tags` (default `http://localhost:11434`)
 
-**Tier 2 — read-only keys in Keychain**
+**Manual web subscriptions**
+
+Cursor, ChatGPT, Claude, and Grok: optional percent, reset time, and a dashboard link. Use these only for web-only plans.
+
+**Advanced — read-only org API keys**
 
 - OpenAI organization usage and costs (Organization Admin Key)
 - Anthropic organization usage and cost reports (Organization Admin Key)
-- RunPod read-only billing (`clientBalance`, hourly burn)
-- Prepaid ledger (manual remaining balance)
 
-Individual OpenAI or Anthropic accounts that cannot create an Organization Admin Key should use Tier 1 local logs or a Tier 3 manual snapshot.
-
-**Tier 3 — closed subscription plans**
-
-Manual percent, reset time, and a link to the official dashboard.
+Personal subscriptions do not need API keys. Keys stay in the macOS Keychain.
 
 ## Resource use
 

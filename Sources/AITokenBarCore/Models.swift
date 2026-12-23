@@ -287,10 +287,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public static let defaultProviders: [ProviderToggle] = [
         ProviderToggle(id: ProviderID.claudeCode, enabled: true),
         ProviderToggle(id: ProviderID.codexCLI, enabled: true),
-        ProviderToggle(id: ProviderID.ollama, enabled: true),
+        ProviderToggle(id: ProviderID.orca, enabled: true),
+        ProviderToggle(id: ProviderID.ollama, enabled: false),
         ProviderToggle(id: ProviderID.openAIOrg, enabled: false),
         ProviderToggle(id: ProviderID.anthropicOrg, enabled: false),
-        ProviderToggle(id: ProviderID.runpod, enabled: false),
         ProviderToggle(id: ProviderID.prepaid, enabled: false)
     ]
 
@@ -307,15 +307,38 @@ public struct AppSettings: Codable, Sendable, Equatable {
         }
         return manuals.first(where: { $0.id == id })?.enabled ?? false
     }
+
+    /// Fill in providers added after an older settings file was saved.
+    public mutating func normalizeProviders() {
+        var seen = Set(providers.map(\.id))
+        for toggle in AppSettings.defaultProviders where !seen.contains(toggle.id) {
+            providers.append(toggle)
+            seen.insert(toggle.id)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        menuBarFormat = try container.decodeIfPresent(MenuBarFormat.self, forKey: .menuBarFormat) ?? .notchCompact
+        refreshIntervalSeconds = try container.decodeIfPresent(Int.self, forKey: .refreshIntervalSeconds) ?? 300
+        monthlyBudgetUSD = try container.decodeIfPresent(Double.self, forKey: .monthlyBudgetUSD)
+        budgetNotificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .budgetNotificationsEnabled) ?? false
+        launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        ollamaBaseURL = try container.decodeIfPresent(String.self, forKey: .ollamaBaseURL) ?? "http://localhost:11434"
+        providers = try container.decodeIfPresent([ProviderToggle].self, forKey: .providers) ?? AppSettings.defaultProviders
+        prepaid = try container.decodeIfPresent(PrepaidLedger.self, forKey: .prepaid) ?? PrepaidLedger()
+        manuals = try container.decodeIfPresent([ManualAccount].self, forKey: .manuals) ?? AppSettings.defaultManuals
+        normalizeProviders()
+    }
 }
 
 public enum ProviderID {
     public static let claudeCode = "claude-code"
     public static let codexCLI = "codex-cli"
+    public static let orca = "orca"
     public static let ollama = "ollama"
     public static let openAIOrg = "openai-org"
     public static let anthropicOrg = "anthropic-org"
-    public static let runpod = "runpod"
     public static let prepaid = "prepaid"
 }
 

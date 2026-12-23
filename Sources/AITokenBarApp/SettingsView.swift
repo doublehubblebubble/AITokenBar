@@ -10,119 +10,149 @@ struct SettingsView: View {
 
     @State private var openAIKey = ""
     @State private var anthropicKey = ""
-    @State private var runpodKey = ""
     @State private var budgetText = ""
+    @State private var savedVisible = false
+    @State private var manualsExpanded = false
+    @State private var advancedExpanded = false
 
     var body: some View {
-        Form {
-            Section("Menu bar") {
-                Picker("Label", selection: $store.settings.menuBarFormat) {
-                    ForEach(MenuBarFormat.allCases) { format in
-                        Text(format.title).tag(format)
+        VStack(spacing: 0) {
+            Form {
+                Section("Menu bar") {
+                    Picker("Label", selection: $store.settings.menuBarFormat) {
+                        ForEach(MenuBarFormat.allCases) { format in
+                            Text(format.title).tag(format)
+                        }
+                    }
+                    .onChange(of: store.settings.menuBarFormat) { _, _ in
+                        onChange()
+                    }
+                    Picker("Refresh", selection: $store.settings.refreshIntervalSeconds) {
+                        Text("1 min").tag(60)
+                        Text("5 min").tag(300)
+                        Text("15 min").tag(900)
+                        Text("30 min").tag(1800)
+                    }
+                    TextField("Budget USD", text: $budgetText)
+                    Toggle("Notify at budget", isOn: $store.settings.budgetNotificationsEnabled)
+                    Toggle("Launch at Login", isOn: $store.settings.launchAtLogin)
+                    helper(overflowTip)
+                }
+
+                Section("Detected on this Mac") {
+                    detectedToggle(
+                        ProviderID.claudeCode,
+                        title: "Claude Code CLI",
+                        badge: store.detection.claude.rawValue,
+                        note: "Reads local Claude Code logs. No API key."
+                    )
+                    detectedToggle(
+                        ProviderID.codexCLI,
+                        title: "Codex CLI",
+                        badge: store.detection.codex.rawValue,
+                        note: "Reads local Codex session logs. No API key."
+                    )
+                    detectedToggle(
+                        ProviderID.orca,
+                        title: "Orca (local CLI)",
+                        badge: store.detection.orca.rawValue,
+                        note: "Reads Antigravity, Grok, Cursor, and live quotas from your existing local Orca logins — no API keys needed."
+                    )
+                    detectedToggle(
+                        ProviderID.ollama,
+                        title: "Ollama (local)",
+                        badge: store.detection.ollama.rawValue,
+                        note: "Off by default. Local models only."
+                    )
+                    if store.settings.isEnabled(ProviderID.ollama) {
+                        TextField("Ollama URL", text: $store.settings.ollamaBaseURL)
                     }
                 }
-                .onChange(of: store.settings.menuBarFormat) { _, _ in
-                    onChange()
-                }
-                if NSAppDelegate.shared?.isLikelyOverflowed == true {
-                    Text("On macOS 27, if AITokenBar is hidden behind «, click « and Command-drag it right. Also confirm System Settings → Menu Bar → Allow in the Menu Bar is on.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Notched displays: keep the label compact. If the item sits behind «, Command-drag it right.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Picker("Refresh", selection: $store.settings.refreshIntervalSeconds) {
-                    Text("1 min").tag(60)
-                    Text("5 min").tag(300)
-                    Text("15 min").tag(900)
-                    Text("30 min").tag(1800)
-                }
-                Toggle("Launch at Login", isOn: $store.settings.launchAtLogin)
-            }
 
-            Section("Budget") {
-                TextField("Monthly budget USD (optional)", text: $budgetText)
-                Toggle("Notify when budget is reached", isOn: $store.settings.budgetNotificationsEnabled)
-            }
-
-            Section("Tier 1 · Local auto-detect") {
-                providerToggle(ProviderID.claudeCode, title: "Claude Code CLI", note: "Reads ~/.claude/projects JSONL logs on this Mac.")
-                providerToggle(ProviderID.codexCLI, title: "Codex CLI", note: "Reads Codex session logs and rate-limit windows.")
-                providerToggle(ProviderID.ollama, title: "Ollama", note: "Checks the local Ollama HTTP API.")
-                TextField("Ollama URL", text: $store.settings.ollamaBaseURL)
-            }
-
-            Section("Tier 2 · Read-only API keys") {
-                Text("Keys stay in the macOS Keychain and are never written to settings JSON.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                providerToggle(ProviderID.openAIOrg, title: "OpenAI Org", note: OpenAIOrgProvider.adminKeyNote)
-                SecureField("OpenAI Organization Admin Key", text: $openAIKey)
-                Button("Save OpenAI key") { saveKey(openAIKey, account: ProviderID.openAIOrg) }
-
-                providerToggle(ProviderID.anthropicOrg, title: "Anthropic Org", note: AnthropicOrgProvider.adminKeyNote)
-                SecureField("Anthropic Organization Admin Key", text: $anthropicKey)
-                Button("Save Anthropic key") { saveKey(anthropicKey, account: ProviderID.anthropicOrg) }
-
-                providerToggle(ProviderID.runpod, title: "RunPod billing", note: "Read-only balance and hourly burn. No create/destroy calls.")
-                SecureField("RunPod read-only API key", text: $runpodKey)
-                Button("Save RunPod key") { saveKey(runpodKey, account: ProviderID.runpod) }
-
-                providerToggle(ProviderID.prepaid, title: "Prepaid ledger", note: "Manual remaining balance.")
-                TextField("Label", text: $store.settings.prepaid.label)
-                TextField("Balance", value: $store.settings.prepaid.balance, format: .number)
-                TextField("Currency", text: $store.settings.prepaid.currency)
-                TextField("Link", text: $store.settings.prepaid.link)
-            }
-
-            Section("Tier 3 · Manual snapshot") {
-                ForEach($store.settings.manuals) { $manual in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle(manual.name, isOn: $manual.enabled)
-                        if manual.enabled {
-                            Slider(value: $manual.percent, in: 0...100, step: 1)
-                            Text(UsageFormat.percent(manual.percent))
-                                .font(.caption)
-                            DatePicker(
-                                "Resets",
-                                selection: Binding(
-                                    get: { manual.resetAt ?? Date() },
-                                    set: { manual.resetAt = $0 }
-                                ),
-                                displayedComponents: [.date, .hourAndMinute]
-                            )
-                            Text(manual.dashboardURL)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                Section {
+                    DisclosureGroup("Manual Web Subscriptions", isExpanded: $manualsExpanded) {
+                        helper("Only for web-only plans without a local CLI or Orca.")
+                        ForEach($store.settings.manuals) { $manual in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Toggle(manual.name, isOn: $manual.enabled)
+                                if manual.enabled {
+                                    Slider(value: $manual.percent, in: 0...100, step: 1)
+                                    Text(UsageFormat.percent(manual.percent))
+                                        .font(.caption)
+                                    DatePicker(
+                                        "Resets",
+                                        selection: Binding(
+                                            get: { manual.resetAt ?? Date() },
+                                            set: { manual.resetAt = $0 }
+                                        ),
+                                        displayedComponents: [.date, .hourAndMinute]
+                                    )
+                                    helper(manual.dashboardURL)
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            Section("Settings file") {
-                HStack {
-                    Button("Export JSON") { exportSettings() }
-                    Button("Import JSON") { importSettings() }
+                Section {
+                    DisclosureGroup("Advanced: Read-only API Keys", isExpanded: $advancedExpanded) {
+                        helper("Optional — only for pay-as-you-go org API billing. Personal subscriptions do not need API keys. Stored only in macOS Keychain.")
+                        providerToggle(ProviderID.openAIOrg, title: "OpenAI Org", note: "Read-only org usage. Personal plans do not need this.")
+                        SecureField("Admin Key", text: $openAIKey)
+                        Button("Save OpenAI key") { saveKey(openAIKey, account: ProviderID.openAIOrg) }
+
+                        providerToggle(ProviderID.anthropicOrg, title: "Anthropic Org", note: "Read-only org usage. Personal plans do not need this.")
+                        SecureField("Admin Key", text: $anthropicKey)
+                        Button("Save Anthropic key") { saveKey(anthropicKey, account: ProviderID.anthropicOrg) }
+
+                        providerToggle(ProviderID.prepaid, title: "Prepaid ledger", note: "Optional manual remaining balance.")
+                        if store.settings.isEnabled(ProviderID.prepaid) {
+                            TextField("Label", text: $store.settings.prepaid.label)
+                            TextField("Balance", value: $store.settings.prepaid.balance, format: .number)
+                            TextField("Currency", text: $store.settings.prepaid.currency)
+                            TextField("Link", text: $store.settings.prepaid.link)
+                        }
+                    }
                 }
-                Text("Export includes toggles and display options only.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
 
-            Button("Save") {
-                applyBudget()
-                onChange()
+                Section("Backup") {
+                    HStack {
+                        Button("Export JSON") { exportSettings() }
+                        Button("Import JSON") { importSettings() }
+                    }
+                    helper("Export includes toggles and display options only.")
+                }
             }
-            .keyboardShortcut(.defaultAction)
+            .formStyle(.grouped)
+
+            Divider()
+            HStack {
+                Button("Re-detect") {
+                    store.redetect()
+                }
+                .disabled(store.isDetecting)
+                Spacer()
+                if savedVisible {
+                    Text("Saved")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Save") {
+                    applyBudget()
+                    onChange()
+                    savedVisible = true
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
-        .padding(16)
-        .frame(width: 420, height: 520)
+        .frame(minWidth: 460, minHeight: 440)
         .onAppear {
             if let budget = store.settings.monthlyBudgetUSD {
                 budgetText = String(format: "%.2f", budget)
             }
+            store.redetect()
         }
         .onDisappear {
             applyBudget()
@@ -130,12 +160,37 @@ struct SettingsView: View {
         }
     }
 
+    private var overflowTip: String {
+        if NSAppDelegate.shared?.isLikelyOverflowed == true {
+            return "On macOS 27, if AITokenBar is hidden behind «, click « and Command-drag it right. Also confirm System Settings → Menu Bar → Allow in the Menu Bar is on."
+        }
+        return "Notched displays: keep the label compact. If the item sits behind «, Command-drag it right."
+    }
+
+    private func helper(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func detectedToggle(_ id: String, title: String, badge: String, note: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Toggle(title, isOn: binding(for: id))
+                Spacer(minLength: 8)
+                Text(store.isDetecting ? "…" : badge)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            helper(note)
+        }
+    }
+
     private func providerToggle(_ id: String, title: String, note: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(title, isOn: binding(for: id))
-            Text(note)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            helper(note)
         }
     }
 
@@ -145,6 +200,8 @@ struct SettingsView: View {
             set: { enabled in
                 if let index = store.settings.providers.firstIndex(where: { $0.id == id }) {
                     store.settings.providers[index].enabled = enabled
+                } else {
+                    store.settings.providers.append(ProviderToggle(id: id, enabled: enabled))
                 }
             }
         )
@@ -177,7 +234,8 @@ struct SettingsView: View {
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url),
-           let imported = try? SettingsIO.importSettings(data) {
+           var imported = try? SettingsIO.importSettings(data) {
+            imported.normalizeProviders()
             store.settings = imported
             onChange()
         }

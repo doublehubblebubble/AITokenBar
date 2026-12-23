@@ -96,14 +96,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.updateStatusTitle()
         }
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 520),
-            styleMask: [.titled, .closable, .miniaturizable],
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 620),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "AITokenBar Settings"
+        window.minSize = NSSize(width: 460, height: 440)
         window.contentViewController = NSHostingController(rootView: view)
-        window.center()
+        let autosaveName = "AITokenBar.settingsWindow.v1"
+        let restored = window.setFrameAutosaveName(autosaveName) && window.setFrameUsingName(autosaveName)
+        if !restored {
+            window.center()
+        }
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

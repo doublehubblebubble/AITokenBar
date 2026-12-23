@@ -9,14 +9,17 @@ public struct RefreshEngine: Sendable {
         }
         var rows: [AccountUsage] = []
         rows.reserveCapacity(providers.count)
-        await withTaskGroup(of: AccountUsage.self) { group in
+        await withTaskGroup(of: [AccountUsage].self) { group in
             for provider in providers {
                 group.addTask {
-                    await provider.fetch()
+                    if let multi = provider as? any MultiAccountProvider {
+                        return await multi.fetchAccounts()
+                    }
+                    return [await provider.fetch()]
                 }
             }
-            for await row in group {
-                rows.append(row)
+            for await batch in group {
+                rows.append(contentsOf: batch)
             }
         }
         rows.sort { lhs, rhs in

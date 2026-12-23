@@ -10,16 +10,21 @@ final class UsageStore {
     var snapshot: UsageSnapshot = .empty
     var settings: AppSettings = .default
     var isRefreshing = false
+    var isDetecting = false
     var lastError: String?
     var statusLine: String = "Not updated yet"
+    var detection = LocalDetectionSnapshot()
 
     private let storage = AppStoragePaths()
     private let transport = URLSessionTransport(timeout: 8)
+    private let probeTransport = URLSessionTransport(timeout: 0.8)
     private let credentials = CredentialStore()
     private var refreshTask: Task<Void, Never>?
+    private var detectTask: Task<Void, Never>?
 
     func loadCachedState() {
-        if let saved = JSONFileStore.load(AppSettings.self, from: storage.settings) {
+        if var saved = JSONFileStore.load(AppSettings.self, from: storage.settings) {
+            saved.normalizeProviders()
             settings = saved
         }
         if let cached = JSONFileStore.load(UsageSnapshot.self, from: storage.snapshot) {
@@ -65,6 +70,22 @@ final class UsageStore {
             self.statusLine = Self.updatedLine(next.updatedAt, stale: stale)
             BudgetNotifier.notifyIfNeeded(snapshot: next, settings: settings)
             NSAppDelegate.shared?.updateStatusTitle()
+        }
+    }
+
+    func redetect() {
+        if isDetecting { return }
+        isDetecting = true
+        detectTask?.cancel()
+        let ollamaURL = URL(string: settings.ollamaBaseURL) ?? URL(string: "http://localhost:11434")!
+        let transport = probeTransport
+        detectTask = Task { [weak self] in
+            let snapshot = await Task.detached(priority: .utility) {
+                await LocalDetector.detect(ollamaBaseURL: ollamaURL, transport: transport)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.detection = snapshot
+            self.isDetecting = false
         }
     }
 

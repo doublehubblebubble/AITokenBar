@@ -95,23 +95,6 @@ final class HTTPProviderTests: XCTestCase {
         XCTAssertEqual(row.costUSD ?? 0, 2.50, accuracy: 0.001)
     }
 
-    func testRunPodReadOnlyBillingQuery() async {
-        let transport = MockTransport()
-        await transport.enqueue(status: 200, json: #"{"data":{"myself":{"clientBalance":12.5,"currentSpendPerHr":0.4}}}"#)
-        let provider = RunPodProvider(
-            credentials: StaticCredentials(values: [ProviderID.runpod: "test-runpod-readonly"]),
-            transport: transport
-        )
-        let row = await provider.fetch()
-        XCTAssertEqual(row.status, .ok)
-        XCTAssertTrue(row.detail.contains("$12.50 left"))
-        let requests = await transport.requests
-        let body = String(data: requests[0].body ?? Data(), encoding: .utf8) ?? ""
-        XCTAssertTrue(body.contains("clientBalance"))
-        XCTAssertFalse(body.contains("email"))
-        XCTAssertFalse(body.lowercased().contains("mutation"))
-    }
-
     func testOpenAIParserPaginationFlag() throws {
         let data = Data(#"{"data":[],"has_more":true,"next_page":"abc"}"#.utf8)
         let parsed = try OpenAIParser.usage(from: data)
