@@ -61,11 +61,7 @@ final class MenuBarAndSettingsTests: XCTestCase {
     func testDisabledProvidersAreOmittedFromCatalog() {
         var settings = AppSettings.default
         settings.providers = settings.providers.map { ProviderToggle(id: $0.id, enabled: false) }
-        settings.manuals = settings.manuals.map {
-            var copy = $0
-            copy.enabled = false
-            return copy
-        }
+        settings.vendors = []
         let providers = ProviderCatalog.makeEnabled(
             settings: settings,
             credentials: EmptyCredentials(),

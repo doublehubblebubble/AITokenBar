@@ -6,7 +6,7 @@ public struct AnthropicOrgProvider: UsageProvider {
     public let tier = ProviderTier.api
 
     public static let adminKeyNote =
-        "Needs an Organization Admin Key. Individual Claude accounts should use Claude Code local logs or a manual snapshot."
+        "Needs an Organization Admin Key. Individual Claude accounts should use Claude Code local logs."
 
     private let credentials: any CredentialProviding
     private let transport: any HTTPTransport

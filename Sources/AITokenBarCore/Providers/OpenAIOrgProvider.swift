@@ -6,7 +6,7 @@ public struct OpenAIOrgProvider: UsageProvider {
     public let tier = ProviderTier.api
 
     public static let adminKeyNote =
-        "Needs an Organization Admin Key. Individual accounts without org admin access should use Codex CLI logs or a manual snapshot."
+        "Needs an Organization Admin Key. Individual accounts without org admin access should use Codex CLI logs."
 
     private let credentials: any CredentialProviding
     private let transport: any HTTPTransport

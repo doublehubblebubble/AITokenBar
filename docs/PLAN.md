@@ -27,10 +27,11 @@ Settings is a single resizable `NSWindow` created on demand, with a grouped scro
 ## UX polish (this pass)
 
 - Settings uses a grouped form so every section stays reachable, with short labels and wrapped helper text. The window opens at 520×620, keeps the Save / Re-detect bar fully visible, and does not restore a too-small cached frame.
-- New users start with zero-key local detection: Claude Code, Codex CLI, and Ollama (default off). Manual web subscriptions and org API keys stay collapsed.
-- Manual subscriptions keep the Cursor, ChatGPT, Claude, and Grok presets, plus **+ Add AI** for any other plan name, percent, reset, and dashboard link. No third-party app is required.
-- Unknown provider IDs in older `settings.json` files are ignored. Ollama stays default-off. RunPod stays out of defaults and the Settings UI.
+- New users start with live local discovery: Claude Code, Codex CLI, Antigravity `agy`, Grok CLI, and Ollama (default off). Manual percent sliders and the Manual Web Subscriptions section are removed.
+- **+ Add AI Vendor** sits below Detected on this Mac / Connected Vendors and opens a sheet with two modes: **API Key** (built-in vendor catalog picker plus a Custom HTTPS row) and **Local CLI Login**. Keys stay in Keychain. Custom endpoints must be HTTPS, except localhost / `127.0.0.1` for testing.
+- Unknown provider IDs and legacy manual rows in older `settings.json` files are ignored. Ollama stays default-off. RunPod stays out of defaults and the Settings UI.
 - The popover grows with the account list up to a scrollable max height so the last row is not clipped.
+- Local CLI probes run only during detection and the existing refresh. They never read auth files or call private endpoints.
 
 ### Persistence
 
@@ -56,23 +57,40 @@ API keys live only in the macOS Keychain (`Security.framework`). Settings export
 ## Providers
 
 **Detected on this Mac (zero keys)**  
-Claude Code `~/.claude/projects/**/*.jsonl`, Codex CLI `$CODEX_HOME/sessions` or `~/.codex/sessions`, and Ollama `GET /api/ps` + `/api/tags` (default off, `http://localhost:11434`).
+Claude Code `~/.claude/projects/**/*.jsonl`, Codex CLI `$CODEX_HOME/sessions` or `~/.codex/sessions`, Antigravity `agy usage --json`, Grok CLI `grok usage --json`, and Ollama `GET /api/ps` + `/api/tags` (default off, `http://localhost:11434`).
 
-**Manual web subscriptions**  
-Cursor, ChatGPT, Claude, and Grok percent, reset time, and dashboard link. Collapsed by default. **+ Add AI** creates a custom row for any other plan.
+Antigravity resolves `~/.gemini/bin/agy` first, then `PATH`, `/opt/homebrew/bin/agy`, and `/usr/local/bin/agy`. A candidate that fails with an unknown subcommand or non-zero exit falls through to the next executable. `percentUsed = min(100, max(0, (1.0 - remaining_fraction) * 100.0))`. Older `agy` builds without `usage` show `Found — run agy update for quota` in Settings and stay silent in the popover.
 
-**Advanced read-only API keys**  
-OpenAI Org Usage/Costs and Anthropic Org usage/cost reports. Optional prepaid ledger. Individual subscriptions do not need these keys.
+Grok CLI resolves `~/.grok/bin/grok`, then `PATH`, `/opt/homebrew/bin/grok`, and `/usr/local/bin/grok`. Current builds that exit 1 with plan usage unavailable stay silent in the popover; Settings shows `Found · CLI plan usage not available yet`. A small forward-compatible JSON parser accepts a future exit-0 payload. The app never reads `~/.grok/auth.json` or any other credential file.
 
-HTTP goes through `HTTPTransport` so tests inject a mock. No live network in unit tests.
+**+ Add AI Vendor — API Key catalog**  
+The sheet lists well-known vendors so the user picks a name and pastes a read-only key. All presets are HTTPS GET with `Authorization: Bearer <key>` stored in Keychain:
+
+1. OpenAI Org Usage — existing org usage/cost reports (Admin key).
+2. Anthropic Org Usage — existing org usage/cost reports (Admin key).
+3. xAI / Grok API prepaid balance — `GET https://management-api.x.ai/v1/billing/teams/{team_id}/prepaid/balance`. Response `total.val` is USD cents as a string; negative means remaining credit (`"-1000"` = `$10.00`). Label: API prepaid balance only (not X Subscription weekly pool).
+4. DeepSeek — `GET https://api.deepseek.com/user/balance`. Display each `balance_infos[].total_balance` with its currency.
+5. Kimi / Moonshot Global — `GET https://api.moonshot.ai/v1/users/me/balance`. `data.available_balance` in USD.
+6. Kimi / Moonshot China — `GET https://api.moonshot.cn/v1/users/me/balance`. Same schema, CNY.
+7. OpenRouter API key usage — `GET https://openrouter.ai/api/v1/key`. Show `limit_remaining` when present, otherwise `usage_monthly` / `usage`.
+8. OpenRouter account credits — `GET https://openrouter.ai/api/v1/credits`. Remaining = `total_credits - total_usage`.
+9. SiliconFlow Global — `GET https://api.siliconflow.com/v1/user/info`. Display `data.totalBalance`.
+10. SiliconFlow China — `GET https://api.siliconflow.cn/v1/user/info`. Same schema.
+11. Custom HTTPS API — Name, HTTPS URL, optional Bearer key, optional JSON dot-path, optional currency label. Auto-extracts common numeric fields when the path is empty.
+
+**+ Add AI Vendor — Local CLI Login**  
+Lists Claude Code, Codex CLI, Antigravity (`agy`), Grok CLI, and Ollama with Detected / Update needed / Not found. Offers Copy Command / Open Terminal with the official command (`claude`, `codex`, `agy update`, `agy`, `grok`, `ollama`) and Re-detect. The app never asks for passwords or scrapes browser/CLI auth tokens.
+
+HTTP goes through `HTTPTransport` so tests inject a mock. CLI probes go through `CLICommandRunning`. No live network in unit tests.
 
 ## Test strategy
 
 - Incremental resume: unchanged file parses 0 bytes; one appended line parses only that line; truncated file resets the cursor.
 - Claude Code dedup by `message.id`.
 - Codex `rate_limits` primary/secondary windows and last-good snapshot.
-- Mock HTTP for Ollama, OpenAI, and Anthropic success and error paths.
-- Default provider toggles, legacy settings migration that ignores unknown IDs, custom manual subscription CRUD, and local detection helpers.
+- Mock HTTP for Ollama, OpenAI, Anthropic, xAI cents sign convention, DeepSeek, Kimi Global/China, OpenRouter key/credits, SiliconFlow, and Custom HTTPS success, validation, and error paths.
+- Antigravity parser for the `agy` usage schema (multiple groups/buckets, remaining fractions `0` / `1` / `0.42`, ISO-8601 reset) and candidate binary fallback. Grok CLI silent unsupported fallback, forward-compatible JSON, and missing binary.
+- Default provider toggles, legacy settings migration that ignores unknown IDs and leftover manual rows, vendor catalog CRUD, Settings free of manual percent sliders, and local detection helpers.
 - Menu bar label formats, including the `AI` prefix, notch-compact whole-dollar text, empty-figure `"AI"` (never `"AI AI"`), and unknown-format decode fallback. The subtle template border is AppKit-only and is smoke-built with the macOS app. Progress tint thresholds (65% / 85%); settings export strips nothing secret because secrets are never in settings.
 - Privacy scan in CI: API key prefixes, emails, RFC1918 addresses.
 

@@ -224,6 +224,62 @@ public struct PrepaidLedger: Codable, Sendable, Equatable {
     }
 }
 
+public enum VendorKind: String, Codable, Sendable, CaseIterable {
+    case openAIOrg
+    case anthropicOrg
+    case xaiBalance
+    case deepseek
+    case moonshotGlobal
+    case moonshotChina
+    case openRouterKey
+    case openRouterCredits
+    case siliconFlowGlobal
+    case siliconFlowChina
+    case customEndpoint
+}
+
+public struct ConnectedVendor: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var kind: VendorKind
+    public var name: String
+    public var teamID: String
+    public var endpointURL: String
+    public var balancePath: String
+    public var currencyLabel: String
+    public var enabled: Bool
+
+    public init(
+        id: String = "vendor-\(UUID().uuidString.lowercased())",
+        kind: VendorKind,
+        name: String,
+        teamID: String = "",
+        endpointURL: String = "",
+        balancePath: String = "",
+        currencyLabel: String = "",
+        enabled: Bool = true
+    ) {
+        self.id = id
+        self.kind = kind
+        self.name = name
+        self.teamID = teamID
+        self.endpointURL = endpointURL
+        self.balancePath = balancePath
+        self.currencyLabel = currencyLabel
+        self.enabled = enabled
+    }
+
+    public var keychainAccount: String {
+        switch kind {
+        case .openAIOrg: return ProviderID.openAIOrg
+        case .anthropicOrg: return ProviderID.anthropicOrg
+        case .xaiBalance, .deepseek, .moonshotGlobal, .moonshotChina,
+             .openRouterKey, .openRouterCredits, .siliconFlowGlobal,
+             .siliconFlowChina, .customEndpoint:
+            return id
+        }
+    }
+}
+
 public struct ManualAccount: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var name: String
@@ -259,6 +315,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var providers: [ProviderToggle]
     public var prepaid: PrepaidLedger
     public var manuals: [ManualAccount]
+    public var vendors: [ConnectedVendor]
 
     public init(
         menuBarFormat: MenuBarFormat = .notchCompact,
@@ -269,7 +326,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         ollamaBaseURL: String = "http://localhost:11434",
         providers: [ProviderToggle] = AppSettings.defaultProviders,
         prepaid: PrepaidLedger = PrepaidLedger(),
-        manuals: [ManualAccount] = AppSettings.defaultManuals
+        manuals: [ManualAccount] = [],
+        vendors: [ConnectedVendor] = []
     ) {
         self.menuBarFormat = menuBarFormat
         self.refreshIntervalSeconds = refreshIntervalSeconds
@@ -280,6 +338,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         self.providers = providers
         self.prepaid = prepaid
         self.manuals = manuals
+        self.vendors = vendors
     }
 
     public static let `default` = AppSettings()
@@ -287,24 +346,16 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public static let defaultProviders: [ProviderToggle] = [
         ProviderToggle(id: ProviderID.claudeCode, enabled: true),
         ProviderToggle(id: ProviderID.codexCLI, enabled: true),
+        ProviderToggle(id: ProviderID.antigravity, enabled: true),
+        ProviderToggle(id: ProviderID.grokCLI, enabled: true),
         ProviderToggle(id: ProviderID.ollama, enabled: false),
         ProviderToggle(id: ProviderID.openAIOrg, enabled: false),
         ProviderToggle(id: ProviderID.anthropicOrg, enabled: false),
         ProviderToggle(id: ProviderID.prepaid, enabled: false)
     ]
 
-    public static let defaultManuals: [ManualAccount] = [
-        ManualAccount(id: "manual-cursor", name: "Cursor", dashboardURL: "https://cursor.com/settings"),
-        ManualAccount(id: "manual-chatgpt", name: "ChatGPT", dashboardURL: "https://chatgpt.com"),
-        ManualAccount(id: "manual-claude", name: "Claude", dashboardURL: "https://claude.ai/settings"),
-        ManualAccount(id: "manual-grok", name: "Grok", dashboardURL: "https://grok.com")
-    ]
-
     public func isEnabled(_ id: String) -> Bool {
-        if let toggle = providers.first(where: { $0.id == id }) {
-            return toggle.enabled
-        }
-        return manuals.first(where: { $0.id == id })?.enabled ?? false
+        providers.first(where: { $0.id == id })?.enabled ?? false
     }
 
     /// Drop unknown provider IDs and fill in providers added after an older settings file was saved.
@@ -316,23 +367,44 @@ public struct AppSettings: Codable, Sendable, Equatable {
             providers.append(toggle)
             seen.insert(toggle.id)
         }
-        normalizeManuals()
+        manuals = []
+        migrateLegacyOrgVendors()
     }
 
-    public mutating func normalizeManuals() {
-        let existing = Set(manuals.map(\.id))
-        for preset in AppSettings.defaultManuals where !existing.contains(preset.id) {
-            manuals.append(preset)
+    public mutating func migrateLegacyOrgVendors() {
+        if isEnabled(ProviderID.openAIOrg), !vendors.contains(where: { $0.kind == .openAIOrg }) {
+            vendors.append(ConnectedVendor(id: ProviderID.openAIOrg, kind: .openAIOrg, name: "OpenAI Org"))
+        }
+        if isEnabled(ProviderID.anthropicOrg), !vendors.contains(where: { $0.kind == .anthropicOrg }) {
+            vendors.append(ConnectedVendor(id: ProviderID.anthropicOrg, kind: .anthropicOrg, name: "Anthropic Org"))
         }
     }
 
-    public mutating func addManualSubscription(name: String = "") {
-        manuals.append(ManualAccount.custom(name: name))
+    public mutating func upsertVendor(_ vendor: ConnectedVendor) {
+        if let index = vendors.firstIndex(where: { $0.id == vendor.id }) {
+            vendors[index] = vendor
+        } else {
+            vendors.append(vendor)
+        }
+        syncOrgToggles()
     }
 
-    public mutating func removeManualSubscription(id: String) {
-        guard !ManualAccount.presetIDs.contains(id) else { return }
-        manuals.removeAll { $0.id == id }
+    public mutating func removeVendor(id: String) {
+        vendors.removeAll { $0.id == id }
+        syncOrgToggles()
+    }
+
+    public mutating func syncOrgToggles() {
+        setEnabled(ProviderID.openAIOrg, vendors.contains(where: { $0.kind == .openAIOrg && $0.enabled }))
+        setEnabled(ProviderID.anthropicOrg, vendors.contains(where: { $0.kind == .anthropicOrg && $0.enabled }))
+    }
+
+    public mutating func setEnabled(_ id: String, _ enabled: Bool) {
+        if let index = providers.firstIndex(where: { $0.id == id }) {
+            providers[index].enabled = enabled
+        } else {
+            providers.append(ProviderToggle(id: id, enabled: enabled))
+        }
     }
 
     public init(from decoder: Decoder) throws {
@@ -345,35 +417,22 @@ public struct AppSettings: Codable, Sendable, Equatable {
         ollamaBaseURL = try container.decodeIfPresent(String.self, forKey: .ollamaBaseURL) ?? "http://localhost:11434"
         providers = try container.decodeIfPresent([ProviderToggle].self, forKey: .providers) ?? AppSettings.defaultProviders
         prepaid = try container.decodeIfPresent(PrepaidLedger.self, forKey: .prepaid) ?? PrepaidLedger()
-        manuals = try container.decodeIfPresent([ManualAccount].self, forKey: .manuals) ?? AppSettings.defaultManuals
+        manuals = try container.decodeIfPresent([ManualAccount].self, forKey: .manuals) ?? []
+        vendors = try container.decodeIfPresent([ConnectedVendor].self, forKey: .vendors) ?? []
         normalizeProviders()
-    }
-}
-
-extension ManualAccount {
-    public static let presetIDs: Set<String> = [
-        "manual-cursor", "manual-chatgpt", "manual-claude", "manual-grok"
-    ]
-
-    public var isPreset: Bool { Self.presetIDs.contains(id) }
-
-    public static func custom(name: String = "") -> ManualAccount {
-        ManualAccount(
-            id: "manual-\(UUID().uuidString.lowercased())",
-            name: name,
-            dashboardURL: "",
-            enabled: true
-        )
     }
 }
 
 public enum ProviderID {
     public static let claudeCode = "claude-code"
     public static let codexCLI = "codex-cli"
+    public static let antigravity = "antigravity"
+    public static let grokCLI = "grok-cli"
     public static let ollama = "ollama"
     public static let openAIOrg = "openai-org"
     public static let anthropicOrg = "anthropic-org"
     public static let prepaid = "prepaid"
+    public static let xaiBalance = "xai-balance"
 }
 
 public enum LocalPaths {

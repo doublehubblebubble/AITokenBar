@@ -16,7 +16,7 @@ On macOS you can also run `./scripts/build-app.sh`.
 1. Read `ProviderTemplate.swift` and `Sources/AITokenBarCore/ProviderTemplate.swift`.
 2. Add a `UsageProvider` in `Sources/AITokenBarCore/Providers/`.
 3. Keep the type `Sendable`. Use `HTTPTransport` for network and `CredentialProviding` for secrets.
-4. Register it in `ProviderCatalog.makeEnabled` and add a toggle in Settings.
+4. Register it in `ProviderCatalog.makeEnabled` and, if it is a catalog vendor, add a `VendorPreset`.
 5. Add unit tests with synthetic fixtures and a mock transport. Do not call live APIs from tests.
 6. Skip work when the provider is disabled.
 

@@ -6,8 +6,10 @@ final class LocalDetectionAndManualTests: XCTestCase {
         let ids = AppSettings.defaultProviders.map(\.id)
         XCTAssertFalse(ids.contains("runpod"))
         XCTAssertEqual(AppSettings.defaultProviders.first(where: { $0.id == ProviderID.ollama })?.enabled, false)
-        XCTAssertEqual(AppSettings.defaultManuals.map(\.name), ["Cursor", "ChatGPT", "Claude", "Grok"])
-        XCTAssertTrue(AppSettings.defaultManuals.allSatisfy { !$0.enabled })
+        XCTAssertEqual(AppSettings.defaultProviders.first(where: { $0.id == ProviderID.antigravity })?.enabled, true)
+        XCTAssertEqual(AppSettings.defaultProviders.first(where: { $0.id == ProviderID.grokCLI })?.enabled, true)
+        XCTAssertTrue(AppSettings.default.manuals.isEmpty)
+        XCTAssertTrue(AppSettings.default.vendors.isEmpty)
 
         let settings = AppSettings.default
         XCTAssertFalse(settings.isEnabled(ProviderID.ollama))
@@ -20,9 +22,11 @@ final class LocalDetectionAndManualTests: XCTestCase {
         XCTAssertFalse(providers.contains(where: { $0.id == ProviderID.ollama }))
         XCTAssertTrue(providers.contains(where: { $0.id == ProviderID.claudeCode }))
         XCTAssertTrue(providers.contains(where: { $0.id == ProviderID.codexCLI }))
+        XCTAssertTrue(providers.contains(where: { $0.id == ProviderID.antigravity }))
+        XCTAssertTrue(providers.contains(where: { $0.id == ProviderID.grokCLI }))
     }
 
-    func testLegacySettingsIgnoreUnknownProviderIDs() throws {
+    func testLegacySettingsIgnoreUnknownProviderIDsAndManualRows() throws {
         let json = """
         {
           "menuBarFormat": "percentAndCost",
@@ -34,14 +38,16 @@ final class LocalDetectionAndManualTests: XCTestCase {
             { "id": "claude-code", "enabled": true },
             { "id": "codex-cli", "enabled": true },
             { "id": "ollama", "enabled": true },
-            { "id": "openai-org", "enabled": false },
+            { "id": "openai-org", "enabled": true },
             { "id": "anthropic-org", "enabled": false },
             { "id": "runpod", "enabled": true },
             { "id": "legacy-unknown", "enabled": true },
             { "id": "prepaid", "enabled": false }
           ],
           "prepaid": { "label": "Prepaid", "balance": 0, "currency": "USD", "link": "" },
-          "manuals": []
+          "manuals": [
+            { "id": "manual-cursor", "name": "Cursor", "percent": 42, "dashboardURL": "https://example.com", "enabled": true }
+          ]
         }
         """
         let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
@@ -49,7 +55,8 @@ final class LocalDetectionAndManualTests: XCTestCase {
         XCTAssertFalse(decoded.providers.contains(where: { $0.id == "runpod" }))
         XCTAssertFalse(decoded.providers.contains(where: { $0.id == "legacy-unknown" }))
         XCTAssertEqual(decoded.providers.first(where: { $0.id == ProviderID.ollama })?.enabled, true)
-        XCTAssertEqual(Set(decoded.manuals.map(\.id)), ManualAccount.presetIDs)
+        XCTAssertTrue(decoded.manuals.isEmpty)
+        XCTAssertTrue(decoded.vendors.contains(where: { $0.kind == .openAIOrg }))
 
         let catalog = ProviderCatalog.makeEnabled(
             settings: decoded,
@@ -59,34 +66,34 @@ final class LocalDetectionAndManualTests: XCTestCase {
         )
         XCTAssertFalse(catalog.contains(where: { $0.id == "runpod" || $0.id == "legacy-unknown" }))
         XCTAssertTrue(catalog.contains(where: { $0.id == ProviderID.ollama }))
+        XCTAssertTrue(catalog.contains(where: { $0.id == ProviderID.openAIOrg }))
+        XCTAssertFalse(catalog.contains(where: { $0.tier == .manual }))
     }
 
-    func testCustomManualSubscriptionCRUD() {
+    func testVendorPresetCRUD() {
         var settings = AppSettings.default
-        settings.addManualSubscription(name: "Kimi")
-        XCTAssertEqual(settings.manuals.count, 5)
-        let custom = settings.manuals.last
-        XCTAssertEqual(custom?.name, "Kimi")
-        XCTAssertEqual(custom?.enabled, true)
-        XCTAssertTrue(custom?.id.hasPrefix("manual-") == true)
-        XCTAssertFalse(custom?.isPreset == true)
+        let vendor = ConnectedVendor(kind: .deepseek, name: "DeepSeek")
+        settings.upsertVendor(vendor)
+        XCTAssertEqual(settings.vendors.count, 1)
+        var edited = vendor
+        edited.name = "DeepSeek API"
+        settings.upsertVendor(edited)
+        XCTAssertEqual(settings.vendors.first?.name, "DeepSeek API")
+        settings.removeVendor(id: vendor.id)
+        XCTAssertTrue(settings.vendors.isEmpty)
+    }
 
-        if let index = settings.manuals.firstIndex(where: { $0.id == custom?.id }) {
-            settings.manuals[index].percent = 42
-            settings.manuals[index].dashboardURL = "https://example.com/usage"
-            settings.manuals[index].name = "DeepSeek"
-        }
-        XCTAssertEqual(settings.manuals.last?.percent, 42)
-        XCTAssertEqual(settings.manuals.last?.name, "DeepSeek")
-
-        settings.removeManualSubscription(id: "manual-cursor")
-        XCTAssertTrue(settings.manuals.contains(where: { $0.id == "manual-cursor" }))
-
-        if let id = custom?.id {
-            settings.removeManualSubscription(id: id)
-        }
-        XCTAssertEqual(settings.manuals.count, 4)
-        XCTAssertFalse(settings.manuals.contains(where: { $0.name == "DeepSeek" }))
+    func testSettingsViewHasNoManualPercentSliders() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let settings = try String(contentsOf: root.appendingPathComponent("Sources/AITokenBarApp/SettingsView.swift"), encoding: .utf8)
+        XCTAssertFalse(settings.contains("Slider"))
+        XCTAssertFalse(settings.contains("Manual Web Subscriptions"))
+        XCTAssertFalse(settings.contains("% used"))
+        XCTAssertTrue(settings.contains("+ Add AI Vendor"))
+        XCTAssertTrue(settings.contains("VendorPresets.presets"))
     }
 
     func testLocalDetectionHelpers() async throws {
@@ -117,10 +124,27 @@ final class LocalDetectionAndManualTests: XCTestCase {
             claudeRoot: claude,
             codexRoot: codex,
             ollamaBaseURL: URL(string: "http://localhost:11434")!,
-            transport: MockTransport()
+            transport: MockTransport(),
+            runner: MockCLIRunner(),
+            agyCandidates: [],
+            grokBinaries: []
         )
         XCTAssertEqual(snapshot.claude, .found)
         XCTAssertEqual(snapshot.codex, .notInstalled)
         XCTAssertEqual(snapshot.ollama, .notRunning)
+        XCTAssertEqual(snapshot.antigravity, .notFound)
+        XCTAssertEqual(snapshot.grok, .notFound)
+    }
+}
+
+actor MockCLIRunner: CLICommandRunning {
+    private var results: [String: CLICommandResult] = [:]
+
+    func set(_ path: String, result: CLICommandResult) {
+        results[path] = result
+    }
+
+    func run(binary: URL, arguments: [String], timeout: TimeInterval, maxBytes: Int) async -> CLICommandResult? {
+        results[binary.path]
     }
 }

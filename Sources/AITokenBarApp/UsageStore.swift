@@ -71,6 +71,7 @@ final class UsageStore {
             BudgetNotifier.notifyIfNeeded(snapshot: next, settings: settings)
             NSAppDelegate.shared?.updateStatusTitle()
             NSAppDelegate.shared?.syncPopoverSize()
+            self.redetect()
         }
     }
 

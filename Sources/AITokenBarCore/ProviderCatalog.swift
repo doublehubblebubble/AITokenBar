@@ -7,7 +7,8 @@ public enum ProviderCatalog {
         transport: any HTTPTransport,
         storage: AppStoragePaths,
         claudeRoot: URL = LocalPaths.claudeProjects,
-        codexRoot: URL = LocalPaths.codexSessions
+        codexRoot: URL = LocalPaths.codexSessions,
+        cliRunner: any CLICommandRunning = ProcessCLIRunner()
     ) -> [any UsageProvider] {
         var providers: [any UsageProvider] = []
         if settings.isEnabled(ProviderID.claudeCode) {
@@ -16,32 +17,40 @@ public enum ProviderCatalog {
         if settings.isEnabled(ProviderID.codexCLI) {
             providers.append(CodexCLIProvider(root: codexRoot, cursorURL: storage.codexCursors))
         }
+        if settings.isEnabled(ProviderID.antigravity) {
+            providers.append(AntigravityProvider(runner: cliRunner))
+        }
+        if settings.isEnabled(ProviderID.grokCLI) {
+            providers.append(GrokCLIProvider(runner: cliRunner))
+        }
         if settings.isEnabled(ProviderID.ollama), let url = URL(string: settings.ollamaBaseURL) {
             providers.append(OllamaProvider(baseURL: url, transport: transport))
         }
-        if settings.isEnabled(ProviderID.openAIOrg) {
-            providers.append(
-                OpenAIOrgProvider(
-                    credentials: credentials,
-                    transport: transport,
-                    budgetUSD: settings.monthlyBudgetUSD
+        for vendor in settings.vendors where vendor.enabled {
+            switch vendor.kind {
+            case .openAIOrg:
+                providers.append(
+                    OpenAIOrgProvider(
+                        credentials: credentials,
+                        transport: transport,
+                        budgetUSD: settings.monthlyBudgetUSD
+                    )
                 )
-            )
-        }
-        if settings.isEnabled(ProviderID.anthropicOrg) {
-            providers.append(
-                AnthropicOrgProvider(
-                    credentials: credentials,
-                    transport: transport,
-                    budgetUSD: settings.monthlyBudgetUSD
+            case .anthropicOrg:
+                providers.append(
+                    AnthropicOrgProvider(
+                        credentials: credentials,
+                        transport: transport,
+                        budgetUSD: settings.monthlyBudgetUSD
+                    )
                 )
-            )
-        }
-        if settings.isEnabled(ProviderID.prepaid) {
-            providers.append(PrepaidLedgerProvider(ledger: settings.prepaid))
-        }
-        for manual in settings.manuals where manual.enabled {
-            providers.append(ManualSnapshotProvider(account: manual))
+            case .xaiBalance:
+                providers.append(XAIManagementProvider(vendor: vendor, credentials: credentials, transport: transport))
+            case .customEndpoint:
+                providers.append(CustomEndpointProvider(vendor: vendor, credentials: credentials, transport: transport))
+            default:
+                providers.append(PresetBalanceProvider(vendor: vendor, credentials: credentials, transport: transport))
+            }
         }
         return providers
     }

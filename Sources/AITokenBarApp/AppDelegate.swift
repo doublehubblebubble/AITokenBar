@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         scheduleTimer()
         observeSleepWake()
         store.refresh()
+        store.redetect()
         LaunchAtLogin.apply(store.settings.launchAtLogin)
     }
 
