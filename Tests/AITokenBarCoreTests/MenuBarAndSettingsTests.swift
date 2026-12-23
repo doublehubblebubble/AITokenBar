@@ -32,12 +32,6 @@ final class MenuBarAndSettingsTests: XCTestCase {
         XCTAssertEqual(MenuBarLabel.text(snapshot: snapshot, format: .notchCompact), "AI 62% $652")
         XCTAssertEqual(UsageFormat.usdWhole(651.62), "$652")
 
-        let mixed = UsageSnapshot(accounts: [
-            AccountUsage(id: ProviderID.claudeCode, name: "Claude Code", tier: .local, percentUsed: 62, costUSD: 651.62, detail: "62%"),
-            AccountUsage(id: "orca:antigravity", name: "Antigravity", tier: .local, percentUsed: 100, detail: "100% · Gemini Models")
-        ])
-        XCTAssertEqual(MenuBarLabel.text(snapshot: mixed, format: .notchCompact), "AI 62% $652")
-
         let decoded = try JSONDecoder().decode(MenuBarFormat.self, from: Data(#""futureFormat""#.utf8))
         XCTAssertEqual(decoded, .notchCompact)
         let legacy = try JSONDecoder().decode(MenuBarFormat.self, from: Data(#""percentAndCost""#.utf8))

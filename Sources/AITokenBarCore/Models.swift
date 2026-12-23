@@ -287,7 +287,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public static let defaultProviders: [ProviderToggle] = [
         ProviderToggle(id: ProviderID.claudeCode, enabled: true),
         ProviderToggle(id: ProviderID.codexCLI, enabled: true),
-        ProviderToggle(id: ProviderID.orca, enabled: true),
         ProviderToggle(id: ProviderID.ollama, enabled: false),
         ProviderToggle(id: ProviderID.openAIOrg, enabled: false),
         ProviderToggle(id: ProviderID.anthropicOrg, enabled: false),
@@ -308,13 +307,32 @@ public struct AppSettings: Codable, Sendable, Equatable {
         return manuals.first(where: { $0.id == id })?.enabled ?? false
     }
 
-    /// Fill in providers added after an older settings file was saved.
+    /// Drop unknown provider IDs and fill in providers added after an older settings file was saved.
     public mutating func normalizeProviders() {
+        let known = Set(AppSettings.defaultProviders.map(\.id))
+        providers.removeAll { !known.contains($0.id) }
         var seen = Set(providers.map(\.id))
         for toggle in AppSettings.defaultProviders where !seen.contains(toggle.id) {
             providers.append(toggle)
             seen.insert(toggle.id)
         }
+        normalizeManuals()
+    }
+
+    public mutating func normalizeManuals() {
+        let existing = Set(manuals.map(\.id))
+        for preset in AppSettings.defaultManuals where !existing.contains(preset.id) {
+            manuals.append(preset)
+        }
+    }
+
+    public mutating func addManualSubscription(name: String = "") {
+        manuals.append(ManualAccount.custom(name: name))
+    }
+
+    public mutating func removeManualSubscription(id: String) {
+        guard !ManualAccount.presetIDs.contains(id) else { return }
+        manuals.removeAll { $0.id == id }
     }
 
     public init(from decoder: Decoder) throws {
@@ -332,10 +350,26 @@ public struct AppSettings: Codable, Sendable, Equatable {
     }
 }
 
+extension ManualAccount {
+    public static let presetIDs: Set<String> = [
+        "manual-cursor", "manual-chatgpt", "manual-claude", "manual-grok"
+    ]
+
+    public var isPreset: Bool { Self.presetIDs.contains(id) }
+
+    public static func custom(name: String = "") -> ManualAccount {
+        ManualAccount(
+            id: "manual-\(UUID().uuidString.lowercased())",
+            name: name,
+            dashboardURL: "",
+            enabled: true
+        )
+    }
+}
+
 public enum ProviderID {
     public static let claudeCode = "claude-code"
     public static let codexCLI = "codex-cli"
-    public static let orca = "orca"
     public static let ollama = "ollama"
     public static let openAIOrg = "openai-org"
     public static let anthropicOrg = "anthropic-org"

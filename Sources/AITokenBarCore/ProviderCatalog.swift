@@ -7,8 +7,7 @@ public enum ProviderCatalog {
         transport: any HTTPTransport,
         storage: AppStoragePaths,
         claudeRoot: URL = LocalPaths.claudeProjects,
-        codexRoot: URL = LocalPaths.codexSessions,
-        orca: (any UsageProvider)? = nil
+        codexRoot: URL = LocalPaths.codexSessions
     ) -> [any UsageProvider] {
         var providers: [any UsageProvider] = []
         if settings.isEnabled(ProviderID.claudeCode) {
@@ -16,9 +15,6 @@ public enum ProviderCatalog {
         }
         if settings.isEnabled(ProviderID.codexCLI) {
             providers.append(CodexCLIProvider(root: codexRoot, cursorURL: storage.codexCursors))
-        }
-        if settings.isEnabled(ProviderID.orca) {
-            providers.append(orca ?? OrcaProvider())
         }
         if settings.isEnabled(ProviderID.ollama), let url = URL(string: settings.ollamaBaseURL) {
             providers.append(OllamaProvider(baseURL: url, transport: transport))

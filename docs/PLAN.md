@@ -26,10 +26,11 @@ Settings is a single resizable `NSWindow` created on demand, with a grouped scro
 
 ## UX polish (this pass)
 
-- Settings uses a grouped form so every section stays reachable, with short labels and wrapped helper text.
-- New users start with zero-key local detection: Claude Code, Codex CLI, optional Orca, and Ollama (default off). Manual web subscriptions and org API keys stay collapsed.
-- Optional Orca reads `account list --json` only during the existing refresh. Missing Orca is silent. Quota rows stay in the popover; the menu bar still prefers local CLI percent and cost.
-- RunPod is removed from defaults and the Settings UI. Older `settings.json` files that still mention `runpod` or omit `orca` continue to load.
+- Settings uses a grouped form so every section stays reachable, with short labels and wrapped helper text. The window opens at 520×620, keeps the Save / Re-detect bar fully visible, and does not restore a too-small cached frame.
+- New users start with zero-key local detection: Claude Code, Codex CLI, and Ollama (default off). Manual web subscriptions and org API keys stay collapsed.
+- Manual subscriptions keep the Cursor, ChatGPT, Claude, and Grok presets, plus **+ Add AI** for any other plan name, percent, reset, and dashboard link. No third-party app is required.
+- Unknown provider IDs in older `settings.json` files are ignored. Ollama stays default-off. RunPod stays out of defaults and the Settings UI.
+- The popover grows with the account list up to a scrollable max height so the last row is not clipped.
 
 ### Persistence
 
@@ -55,10 +56,10 @@ API keys live only in the macOS Keychain (`Security.framework`). Settings export
 ## Providers
 
 **Detected on this Mac (zero keys)**  
-Claude Code `~/.claude/projects/**/*.jsonl`, Codex CLI `$CODEX_HOME/sessions` or `~/.codex/sessions`, optional Orca `account list --json` when the local CLI is installed, and Ollama `GET /api/ps` + `/api/tags` (default off, `http://localhost:11434`). Missing Orca is skipped with no error row.
+Claude Code `~/.claude/projects/**/*.jsonl`, Codex CLI `$CODEX_HOME/sessions` or `~/.codex/sessions`, and Ollama `GET /api/ps` + `/api/tags` (default off, `http://localhost:11434`).
 
 **Manual web subscriptions**  
-Cursor, ChatGPT, Claude, and Grok percent, reset time, and dashboard link. Collapsed by default.
+Cursor, ChatGPT, Claude, and Grok percent, reset time, and dashboard link. Collapsed by default. **+ Add AI** creates a custom row for any other plan.
 
 **Advanced read-only API keys**  
 OpenAI Org Usage/Costs and Anthropic Org usage/cost reports. Optional prepaid ledger. Individual subscriptions do not need these keys.
@@ -71,7 +72,7 @@ HTTP goes through `HTTPTransport` so tests inject a mock. No live network in uni
 - Claude Code dedup by `message.id`.
 - Codex `rate_limits` primary/secondary windows and last-good snapshot.
 - Mock HTTP for Ollama, OpenAI, and Anthropic success and error paths.
-- Orca JSON parsing, absent or malformed Orca output, default provider toggles, legacy settings migration, and local detection helpers.
+- Default provider toggles, legacy settings migration that ignores unknown IDs, custom manual subscription CRUD, and local detection helpers.
 - Menu bar label formats, including the `AI` prefix, notch-compact whole-dollar text, empty-figure `"AI"` (never `"AI AI"`), and unknown-format decode fallback. The subtle template border is AppKit-only and is smoke-built with the macOS app. Progress tint thresholds (65% / 85%); settings export strips nothing secret because secrets are never in settings.
 - Privacy scan in CI: API key prefixes, emails, RFC1918 addresses.
 

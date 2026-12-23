@@ -64,14 +64,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.animates = false
-        popover.contentSize = NSSize(width: 312, height: 360)
         let root = PopoverView(
             store: store,
             onRefresh: { [weak self] in self?.store.refresh() },
             onSettings: { [weak self] in self?.openSettings() },
             onQuit: { NSApp.terminate(nil) }
         )
-        popover.contentViewController = NSHostingController(rootView: root)
+        let hosting = NSHostingController(rootView: root)
+        hosting.sizingOptions = []
+        popover.contentViewController = hosting
+        popover.contentSize = Self.popoverSize(
+            accountCount: store.snapshot.accounts.count,
+            hasError: store.lastError != nil
+        )
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         self.popover = popover
     }
@@ -80,6 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover?.performClose(nil)
         popover?.contentViewController = nil
         popover = nil
+    }
+
+    func syncPopoverSize() {
+        guard let popover, popover.isShown else { return }
+        popover.contentSize = Self.popoverSize(
+            accountCount: store.snapshot.accounts.count,
+            hasError: store.lastError != nil
+        )
     }
 
     func openSettings() {
@@ -102,17 +115,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defer: false
         )
         window.title = "AITokenBar Settings"
-        window.minSize = NSSize(width: 460, height: 440)
-        window.contentViewController = NSHostingController(rootView: view)
-        let autosaveName = "AITokenBar.settingsWindow.v1"
-        let restored = window.setFrameAutosaveName(autosaveName) && window.setFrameUsingName(autosaveName)
-        if !restored {
+        window.contentMinSize = NSSize(width: 460, height: 480)
+        let hosting = NSHostingController(rootView: view)
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.setContentSize(NSSize(width: 520, height: 620))
+        let autosaveName = "AITokenBar.settingsWindow.v2"
+        window.setFrameAutosaveName(autosaveName)
+        let restoredLargeEnough = window.setFrameUsingName(autosaveName)
+            && window.frame.width >= 520
+            && window.frame.height >= 480
+        if !restoredLargeEnough {
+            window.setContentSize(NSSize(width: 520, height: 620))
             window.center()
         }
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow = window
+    }
+
+    static func popoverSize(accountCount: Int, hasError: Bool) -> NSSize {
+        let rows = max(accountCount, 1)
+        let raw = 78 + CGFloat(rows) * 68 + (hasError ? 22 : 0)
+        return NSSize(width: 312, height: min(max(raw, 240), 480))
     }
 
     func updateStatusTitle() {

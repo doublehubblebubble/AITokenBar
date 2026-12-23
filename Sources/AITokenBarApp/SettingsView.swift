@@ -53,12 +53,6 @@ struct SettingsView: View {
                         note: "Reads local Codex session logs. No API key."
                     )
                     detectedToggle(
-                        ProviderID.orca,
-                        title: "Orca (local CLI)",
-                        badge: store.detection.orca.rawValue,
-                        note: "Reads Antigravity, Grok, Cursor, and live quotas from your existing local Orca logins — no API keys needed."
-                    )
-                    detectedToggle(
                         ProviderID.ollama,
                         title: "Ollama (local)",
                         badge: store.detection.ollama.rawValue,
@@ -71,25 +65,13 @@ struct SettingsView: View {
 
                 Section {
                     DisclosureGroup("Manual Web Subscriptions", isExpanded: $manualsExpanded) {
-                        helper("Only for web-only plans without a local CLI or Orca.")
+                        helper("Only for web-only plans without a local CLI. Turn on a preset, or add any other AI.")
                         ForEach($store.settings.manuals) { $manual in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Toggle(manual.name, isOn: $manual.enabled)
-                                if manual.enabled {
-                                    Slider(value: $manual.percent, in: 0...100, step: 1)
-                                    Text(UsageFormat.percent(manual.percent))
-                                        .font(.caption)
-                                    DatePicker(
-                                        "Resets",
-                                        selection: Binding(
-                                            get: { manual.resetAt ?? Date() },
-                                            set: { manual.resetAt = $0 }
-                                        ),
-                                        displayedComponents: [.date, .hourAndMinute]
-                                    )
-                                    helper(manual.dashboardURL)
-                                }
-                            }
+                            manualRow($manual)
+                        }
+                        Button("+ Add AI") {
+                            store.settings.addManualSubscription()
+                            manualsExpanded = true
                         }
                     }
                 }
@@ -124,6 +106,7 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            .layoutPriority(1)
 
             Divider()
             HStack {
@@ -145,9 +128,12 @@ struct SettingsView: View {
                 .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(.bar)
         }
-        .frame(minWidth: 460, minHeight: 440)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             if let budget = store.settings.monthlyBudgetUSD {
                 budgetText = String(format: "%.2f", budget)
@@ -165,6 +151,40 @@ struct SettingsView: View {
             return "On macOS 27, if AITokenBar is hidden behind «, click « and Command-drag it right. Also confirm System Settings → Menu Bar → Allow in the Menu Bar is on."
         }
         return "Notched displays: keep the label compact. If the item sits behind «, Command-drag it right."
+    }
+
+    @ViewBuilder
+    private func manualRow(_ manual: Binding<ManualAccount>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if manual.wrappedValue.isPreset {
+                    Toggle(manual.wrappedValue.name, isOn: manual.enabled)
+                } else {
+                    Toggle("", isOn: manual.enabled)
+                        .labelsHidden()
+                    TextField("Kimi, DeepSeek", text: manual.name)
+                    Button("Remove") {
+                        store.settings.removeManualSubscription(id: manual.wrappedValue.id)
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            if manual.wrappedValue.enabled {
+                Slider(value: manual.percent, in: 0...100, step: 1)
+                Text(UsageFormat.percent(manual.wrappedValue.percent))
+                    .font(.caption)
+                DatePicker(
+                    "Resets",
+                    selection: Binding(
+                        get: { manual.wrappedValue.resetAt ?? Date() },
+                        set: { manual.wrappedValue.resetAt = $0 }
+                    ),
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+                TextField("Dashboard URL", text: manual.dashboardURL)
+            }
+        }
     }
 
     private func helper(_ text: String) -> some View {

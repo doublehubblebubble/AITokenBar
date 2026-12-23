@@ -34,7 +34,13 @@ struct PopoverView: View {
             }
         }
         .padding(12)
-        .frame(width: 312)
+        .frame(width: 312, height: popoverHeight, alignment: .top)
+    }
+
+    private var popoverHeight: CGFloat {
+        let rows = max(store.snapshot.accounts.count, 1)
+        let raw = 78 + CGFloat(rows) * 68 + (store.lastError == nil ? 0 : 22)
+        return min(max(raw, 240), 480)
     }
 
     private var header: some View {

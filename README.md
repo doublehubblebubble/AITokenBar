@@ -23,12 +23,16 @@ No charts, no multi-tab dashboard, no Electron.
 
 - Claude Code: incremental read of `~/.claude/projects/**/*.jsonl`
 - Codex CLI: `$CODEX_HOME/sessions/**/*.jsonl` or `~/.codex/sessions/**/*.jsonl`, including `token_count.rate_limits`
-- Orca, if installed: `account list --json` for Antigravity, Grok, Cursor, and related local quotas
 - Ollama: off by default. When enabled, `GET /api/ps` and `GET /api/tags` (default `http://localhost:11434`)
 
 **Manual web subscriptions**
 
 Cursor, ChatGPT, Claude, and Grok: optional percent, reset time, and a dashboard link. Use these only for web-only plans.
+
+## How to add a new AI provider
+
+1. In Settings, open **Manual Web Subscriptions** and click **+ Add AI**. Enter a name such as Kimi or DeepSeek, set the percent used, and optionally add a reset date and dashboard link. No code is required.
+2. If the service has local logs or an official read-only API, add a small standalone `UsageProvider` under `Sources/AITokenBarCore/Providers/`. Keep it Foundation-only, with zero third-party app dependencies.
 
 **Advanced — read-only org API keys**
 
