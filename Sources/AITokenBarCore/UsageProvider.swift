@@ -44,4 +44,12 @@ public enum UsageFormat {
     public static func percent(_ value: Double) -> String {
         String(format: "%.0f%%", value)
     }
+
+    public static func shortDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "MMM d"
+        return formatter.string(from: date)
+    }
 }

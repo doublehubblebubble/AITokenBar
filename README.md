@@ -34,7 +34,7 @@ No charts, no multi-tab dashboard, no Electron.
 
 **Catalog API keys (read-only)**
 
-OpenAI Org, Anthropic Org, xAI prepaid API balance, DeepSeek, Kimi / Moonshot, OpenRouter, SiliconFlow, or a custom HTTPS endpoint. Keys stay in the macOS Keychain.
+OpenAI Org, Anthropic Org, xAI prepaid API balance, DeepSeek, Kimi / Moonshot, OpenRouter, SiliconFlow, Cursor Teams / Enterprise Admin API, or a custom HTTPS endpoint. Keys stay in the macOS Keychain. Personal Cursor accounts have no official usage API.
 
 ## Resource use
 

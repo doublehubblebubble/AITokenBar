@@ -269,6 +269,134 @@ final class CLIAndVendorTests: XCTestCase {
             XCTAssertTrue(preset.endpoint.hasPrefix("https://"), preset.name)
         }
         XCTAssertEqual(VendorPresets.presets.last?.kind, .customEndpoint)
-        XCTAssertEqual(VendorPresets.presets.count, 11)
+        XCTAssertEqual(VendorPresets.presets.count, 12)
+        XCTAssertEqual(VendorPresets.preset(for: .cursorTeams)?.note.contains("personal accounts have no official usage API"), true)
+    }
+
+    func testCursorTeamsPooledOverallSpend() async throws {
+        let transport = MockTransport()
+        await transport.enqueue(status: 200, json: """
+        {"teamMemberSpend":[{"overallSpendCents":2450,"includedSpendCents":100,"spendCents":50,"fastPremiumRequests":1250}],"totalPages":1,"subscriptionCycleStart":1735689600000}
+        """)
+        let vendor = ConnectedVendor(id: "vendor-cursor", kind: .cursorTeams, name: "Cursor Teams / Enterprise")
+        let provider = CursorTeamsProvider(
+            vendor: vendor,
+            credentials: StaticCredentials(values: ["vendor-cursor": "test-cursor-admin"]),
+            transport: transport
+        )
+        let row = await provider.fetch()
+        XCTAssertEqual(row.status, .ok)
+        XCTAssertEqual(row.costUSD ?? 0, 24.50, accuracy: 0.001)
+        XCTAssertTrue(row.detail.contains("$24.50"))
+        XCTAssertTrue(row.detail.contains("1,250 req"))
+        XCTAssertTrue(row.detail.contains("cycle"))
+        XCTAssertNil(row.resetAt)
+        let requests = await transport.requests
+        XCTAssertEqual(requests.first?.method, "POST")
+        XCTAssertEqual(requests.first?.url.absoluteString, "https://api.cursor.com/teams/spend")
+        XCTAssertEqual(requests.first?.headers["Content-Type"], "application/json")
+        let expected = CursorTeamsParser.basicAuthorization(adminKey: "test-cursor-admin")
+        XCTAssertEqual(requests.first?.headers["Authorization"], expected)
+        XCTAssertTrue(expected.hasPrefix("Basic "))
+        let decoded = Data(base64Encoded: String(expected.dropFirst(6)))
+        XCTAssertEqual(String(data: decoded ?? Data(), encoding: .utf8), "test-cursor-admin:")
+        let body = try JSONSerialization.jsonObject(with: requests.first?.body ?? Data()) as? [String: Any]
+        XCTAssertEqual(body?["page"] as? Int, 1)
+        XCTAssertEqual(body?["pageSize"] as? Int, 100)
+        XCTAssertNil(body?["searchTerm"])
+    }
+
+    func testCursorTeamsPerMemberSpendAndSearchTerm() async throws {
+        let transport = MockTransport()
+        await transport.enqueue(status: 200, json: """
+        {"teamMemberSpend":[{"includedSpendCents":200,"spendCents":50,"fastPremiumRequests":10},{"includedSpendCents":100,"fastPremiumRequests":5}],"totalPages":1}
+        """)
+        let vendor = ConnectedVendor(
+            id: "vendor-cursor",
+            kind: .cursorTeams,
+            name: "Cursor Teams / Enterprise",
+            searchTerm: "seat-1"
+        )
+        let provider = CursorTeamsProvider(
+            vendor: vendor,
+            credentials: StaticCredentials(values: ["vendor-cursor": "test-cursor-admin"]),
+            transport: transport
+        )
+        let row = await provider.fetch()
+        XCTAssertEqual(row.status, .ok)
+        XCTAssertEqual(row.costUSD ?? 0, 3.50, accuracy: 0.001)
+        XCTAssertTrue(row.detail.contains("$3.50"))
+        XCTAssertTrue(row.detail.contains("15 req"))
+        let requests = await transport.requests
+        let body = try JSONSerialization.jsonObject(with: requests.first?.body ?? Data()) as? [String: Any]
+        XCTAssertEqual(body?["searchTerm"] as? String, "seat-1")
+    }
+
+    func testCursorTeamsEmptyAndAuthErrors() async {
+        let emptyTransport = MockTransport()
+        await emptyTransport.enqueue(status: 200, json: "")
+        let vendor = ConnectedVendor(id: "vendor-cursor", kind: .cursorTeams, name: "Cursor Teams / Enterprise")
+        let emptyRow = await CursorTeamsProvider(
+            vendor: vendor,
+            credentials: StaticCredentials(values: ["vendor-cursor": "test-cursor-admin"]),
+            transport: emptyTransport
+        ).fetch()
+        XCTAssertEqual(emptyRow.status, .error)
+
+        let unauthorized = MockTransport()
+        await unauthorized.enqueue(status: 401, json: "{}")
+        let unauthorizedRow = await CursorTeamsProvider(
+            vendor: vendor,
+            credentials: StaticCredentials(values: ["vendor-cursor": "test-cursor-admin"]),
+            transport: unauthorized
+        ).fetch()
+        XCTAssertEqual(unauthorizedRow.status, .error)
+        XCTAssertTrue(unauthorizedRow.errorMessage?.contains("personal accounts have no official usage API") == true)
+        XCTAssertFalse(unauthorizedRow.errorMessage?.contains("test-cursor-admin") == true)
+
+        let forbidden = MockTransport()
+        await forbidden.enqueue(status: 403, json: "{}")
+        let forbiddenRow = await CursorTeamsProvider(
+            vendor: vendor,
+            credentials: StaticCredentials(values: ["vendor-cursor": "test-cursor-admin"]),
+            transport: forbidden
+        ).fetch()
+        XCTAssertEqual(forbiddenRow.status, .error)
+        XCTAssertFalse(forbiddenRow.detail.contains("test-cursor-admin"))
+    }
+
+    func testCursorTeamsSnapshotOmitsMemberIdentity() async throws {
+        let identity = ["seat-user", "example.test"].joined(separator: "@")
+        let profile = "https://example.test/u/seat-user"
+        let payload: [String: Any] = [
+            "teamMemberSpend": [[
+                "email": identity,
+                "name": "Seat User",
+                "profileUrl": profile,
+                "overallSpendCents": 100
+            ]],
+            "totalPages": 1
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        let json = String(data: data, encoding: .utf8) ?? "{}"
+        let transport = MockTransport()
+        await transport.enqueue(status: 200, json: json)
+        let vendor = ConnectedVendor(id: "vendor-cursor", kind: .cursorTeams, name: "Cursor Teams / Enterprise")
+        let row = await CursorTeamsProvider(
+            vendor: vendor,
+            credentials: StaticCredentials(values: ["vendor-cursor": "test-cursor-admin"]),
+            transport: transport
+        ).fetch()
+        XCTAssertEqual(row.status, .ok)
+        XCTAssertEqual(row.costUSD ?? 0, 1.0, accuracy: 0.001)
+        let snapshot = UsageSnapshot(accounts: [row])
+        let encoded = try JSONEncoder().encode(snapshot)
+        let text = String(data: encoded, encoding: .utf8) ?? ""
+        XCTAssertFalse(text.contains(identity))
+        XCTAssertFalse(text.contains("Seat User"))
+        XCTAssertFalse(text.contains(profile))
+        XCTAssertFalse(row.name.contains(identity))
+        XCTAssertFalse(row.detail.contains(identity))
+        XCTAssertFalse(row.errorMessage?.contains(identity) == true)
     }
 }

@@ -235,6 +235,7 @@ public enum VendorKind: String, Codable, Sendable, CaseIterable {
     case openRouterCredits
     case siliconFlowGlobal
     case siliconFlowChina
+    case cursorTeams
     case customEndpoint
 }
 
@@ -246,6 +247,7 @@ public struct ConnectedVendor: Codable, Sendable, Equatable, Identifiable {
     public var endpointURL: String
     public var balancePath: String
     public var currencyLabel: String
+    public var searchTerm: String
     public var enabled: Bool
 
     public init(
@@ -256,6 +258,7 @@ public struct ConnectedVendor: Codable, Sendable, Equatable, Identifiable {
         endpointURL: String = "",
         balancePath: String = "",
         currencyLabel: String = "",
+        searchTerm: String = "",
         enabled: Bool = true
     ) {
         self.id = id
@@ -265,7 +268,38 @@ public struct ConnectedVendor: Codable, Sendable, Equatable, Identifiable {
         self.endpointURL = endpointURL
         self.balancePath = balancePath
         self.currencyLabel = currencyLabel
+        self.searchTerm = searchTerm
         self.enabled = enabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        kind = try container.decode(VendorKind.self, forKey: .kind)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        teamID = try container.decodeIfPresent(String.self, forKey: .teamID) ?? ""
+        endpointURL = try container.decodeIfPresent(String.self, forKey: .endpointURL) ?? ""
+        balancePath = try container.decodeIfPresent(String.self, forKey: .balancePath) ?? ""
+        currencyLabel = try container.decodeIfPresent(String.self, forKey: .currencyLabel) ?? ""
+        searchTerm = try container.decodeIfPresent(String.self, forKey: .searchTerm) ?? ""
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(name, forKey: .name)
+        try container.encode(teamID, forKey: .teamID)
+        try container.encode(endpointURL, forKey: .endpointURL)
+        try container.encode(balancePath, forKey: .balancePath)
+        try container.encode(currencyLabel, forKey: .currencyLabel)
+        try container.encode(searchTerm, forKey: .searchTerm)
+        try container.encode(enabled, forKey: .enabled)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, name, teamID, endpointURL, balancePath, currencyLabel, searchTerm, enabled
     }
 
     public var keychainAccount: String {
@@ -274,7 +308,7 @@ public struct ConnectedVendor: Codable, Sendable, Equatable, Identifiable {
         case .anthropicOrg: return ProviderID.anthropicOrg
         case .xaiBalance, .deepseek, .moonshotGlobal, .moonshotChina,
              .openRouterKey, .openRouterCredits, .siliconFlowGlobal,
-             .siliconFlowChina, .customEndpoint:
+             .siliconFlowChina, .cursorTeams, .customEndpoint:
             return id
         }
     }

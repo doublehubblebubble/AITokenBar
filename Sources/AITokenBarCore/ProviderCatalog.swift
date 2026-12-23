@@ -46,6 +46,8 @@ public enum ProviderCatalog {
                 )
             case .xaiBalance:
                 providers.append(XAIManagementProvider(vendor: vendor, credentials: credentials, transport: transport))
+            case .cursorTeams:
+                providers.append(CursorTeamsProvider(vendor: vendor, credentials: credentials, transport: transport))
             case .customEndpoint:
                 providers.append(CustomEndpointProvider(vendor: vendor, credentials: credentials, transport: transport))
             default:

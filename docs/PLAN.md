@@ -28,7 +28,8 @@ Settings is a single resizable `NSWindow` created on demand, with a grouped scro
 
 - Settings uses a grouped form so every section stays reachable, with short labels and wrapped helper text. The window opens at 520×620, keeps the Save / Re-detect bar fully visible, and does not restore a too-small cached frame.
 - New users start with live local discovery: Claude Code, Codex CLI, Antigravity `agy`, Grok CLI, and Ollama (default off). Manual percent sliders and the Manual Web Subscriptions section are removed.
-- **+ Add AI Vendor** sits below Detected on this Mac / Connected Vendors and opens a sheet with two modes: **API Key** (built-in vendor catalog picker plus a Custom HTTPS row) and **Local CLI Login**. Keys stay in Keychain. Custom endpoints must be HTTPS, except localhost / `127.0.0.1` for testing.
+- **+ Add AI Vendor** is visible in the Settings toolbar and the Connected Vendors header, above the 620 pt fold, and opens a sheet with two modes: **API Key** (built-in vendor catalog picker plus a Custom HTTPS row) and **Local CLI Login**. Keys stay in Keychain. Custom endpoints must be HTTPS, except localhost / `127.0.0.1` for testing.
+- Detected-on-this-Mac status badges stay fully legible next to each title. Settings does not auto-focus the Budget USD field on open.
 - Unknown provider IDs and legacy manual rows in older `settings.json` files are ignored. Ollama stays default-off. RunPod stays out of defaults and the Settings UI.
 - The popover grows with the account list up to a scrollable max height so the last row is not clipped.
 - Local CLI probes run only during detection and the existing refresh. They never read auth files or call private endpoints.
@@ -76,7 +77,8 @@ The sheet lists well-known vendors so the user picks a name and pastes a read-on
 8. OpenRouter account credits — `GET https://openrouter.ai/api/v1/credits`. Remaining = `total_credits - total_usage`.
 9. SiliconFlow Global — `GET https://api.siliconflow.com/v1/user/info`. Display `data.totalBalance`.
 10. SiliconFlow China — `GET https://api.siliconflow.cn/v1/user/info`. Same schema.
-11. Custom HTTPS API — Name, HTTPS URL, optional Bearer key, optional JSON dot-path, optional currency label. Auto-extracts common numeric fields when the path is empty.
+11. Cursor Teams / Enterprise — `POST https://api.cursor.com/teams/spend` with Basic auth (`Authorization: Basic <base64(Admin API Key + ":")>`), body `{"page":1,"pageSize":100}` plus optional `searchTerm`. Sum `teamMemberSpend[]` using `overallSpendCents` when present, otherwise `(includedSpendCents ?? 0) + (spendCents ?? 0)`, divide by 100. Cap pagination at 5 pages. Label: Teams / Enterprise Admin API only (personal accounts have no official usage API). Never persist member emails, names, or profile URLs. Never read local Cursor session stores or browser cookies.
+12. Custom HTTPS API — Name, HTTPS URL, optional Bearer key, optional JSON dot-path, optional currency label. Auto-extracts common numeric fields when the path is empty.
 
 **+ Add AI Vendor — Local CLI Login**  
 Lists Claude Code, Codex CLI, Antigravity (`agy`), Grok CLI, and Ollama with Detected / Update needed / Not found. Offers Copy Command / Open Terminal with the official command (`claude`, `codex`, `agy update`, `agy`, `grok`, `ollama`) and Re-detect. The app never asks for passwords or scrapes browser/CLI auth tokens.
@@ -88,7 +90,7 @@ HTTP goes through `HTTPTransport` so tests inject a mock. CLI probes go through 
 - Incremental resume: unchanged file parses 0 bytes; one appended line parses only that line; truncated file resets the cursor.
 - Claude Code dedup by `message.id`.
 - Codex `rate_limits` primary/secondary windows and last-good snapshot.
-- Mock HTTP for Ollama, OpenAI, Anthropic, xAI cents sign convention, DeepSeek, Kimi Global/China, OpenRouter key/credits, SiliconFlow, and Custom HTTPS success, validation, and error paths.
+- Mock HTTP for Ollama, OpenAI, Anthropic, xAI cents sign convention, DeepSeek, Kimi Global/China, OpenRouter key/credits, SiliconFlow, Cursor Teams spend (pooled and per-member cents, optional searchTerm, Basic auth, empty/401/403, no identity leaks), and Custom HTTPS success, validation, and error paths.
 - Antigravity parser for the `agy` usage schema (multiple groups/buckets, remaining fractions `0` / `1` / `0.42`, ISO-8601 reset) and candidate binary fallback. Grok CLI silent unsupported fallback, forward-compatible JSON, and missing binary.
 - Default provider toggles, legacy settings migration that ignores unknown IDs and leftover manual rows, vendor catalog CRUD, Settings free of manual percent sliders, and local detection helpers.
 - Menu bar label formats, including the `AI` prefix, notch-compact whole-dollar text, empty-figure `"AI"` (never `"AI AI"`), and unknown-format decode fallback. The subtle template border is AppKit-only and is smoke-built with the macOS app. Progress tint thresholds (65% / 85%); settings export strips nothing secret because secrets are never in settings.

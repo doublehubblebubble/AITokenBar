@@ -131,7 +131,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.center()
         }
         window.isReleasedWhenClosed = false
+        window.initialFirstResponder = nil
         window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(nil)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow = window
     }

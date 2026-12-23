@@ -94,6 +94,13 @@ public enum VendorPresets {
             keyPrompt: "API Key"
         ),
         VendorPreset(
+            kind: .cursorTeams,
+            name: "Cursor Teams / Enterprise",
+            endpoint: "https://api.cursor.com/teams/spend",
+            keyPrompt: "Admin API Key",
+            note: "Teams / Enterprise Admin API only (personal accounts have no official usage API)."
+        ),
+        VendorPreset(
             kind: .customEndpoint,
             name: "Custom (HTTPS API)",
             endpoint: "",
@@ -114,8 +121,8 @@ public enum VendorPresets {
             let team = vendor.teamID.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !team.isEmpty, !team.contains("/"), !team.contains(" ") else { return nil }
             return URL(string: "https://management-api.x.ai/v1/billing/teams/\(team)/prepaid/balance")
-        case .openAIOrg, .anthropicOrg:
-            return nil
+        case .openAIOrg, .anthropicOrg, .cursorTeams:
+            return vendor.kind == .cursorTeams ? URL(string: "https://api.cursor.com/teams/spend") : nil
         default:
             guard let endpoint = preset(for: vendor.kind)?.endpoint, !endpoint.isEmpty else { return nil }
             return URL(string: endpoint)
@@ -153,7 +160,7 @@ public enum VendorResponseParser {
             return try siliconFlow(object)
         case .customEndpoint:
             return try custom(object, vendor: vendor)
-        case .openAIOrg, .anthropicOrg:
+        case .openAIOrg, .anthropicOrg, .cursorTeams:
             throw HTTPTransportError.invalidResponse
         }
     }

@@ -15,6 +15,18 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Button("+ Add AI Vendor") {
+                    editingVendor = nil
+                    showAddVendor = true
+                }
+                .buttonStyle(.borderedProminent)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(.bar)
+
             Form {
                 Section("Menu bar") {
                     Picker("Label", selection: $store.settings.menuBarFormat) {
@@ -70,7 +82,7 @@ struct SettingsView: View {
                             ProviderID.grokCLI,
                             title: "Grok CLI",
                             badge: store.detection.grok == .detected
-                                ? (store.detection.grokNote.isEmpty ? "Detected" : "Found · CLI plan usage not available yet")
+                                ? (store.detection.grokNote.isEmpty ? "Detected" : "Found")
                                 : store.detection.grok.rawValue,
                             note: store.detection.grokNote.isEmpty
                                 ? "Quiet local probe. No API key."
@@ -98,7 +110,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Connected Vendors") {
+                Section {
                     if store.settings.vendors.isEmpty {
                         helper("No API vendors yet. Add one to show prepaid balance or org usage.")
                     }
@@ -121,15 +133,16 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                         }
                     }
-                }
-
-                Section {
-                    Button("+ Add AI Vendor") {
-                        editingVendor = nil
-                        showAddVendor = true
+                } header: {
+                    HStack {
+                        Text("Connected Vendors")
+                        Spacer()
+                        Button("+ Add AI Vendor") {
+                            editingVendor = nil
+                            showAddVendor = true
+                        }
+                        .buttonStyle(.borderless)
                     }
-                    .buttonStyle(.borderedProminent)
-                    helper("Pick a vendor and paste a read-only key, or finish a local CLI login.")
                 }
 
                 Section("Backup") {
@@ -174,6 +187,9 @@ struct SettingsView: View {
                 budgetText = String(format: "%.2f", budget)
             }
             store.redetect()
+            DispatchQueue.main.async {
+                NSApp.keyWindow?.makeFirstResponder(nil)
+            }
         }
         .onDisappear {
             applyBudget()
@@ -215,12 +231,21 @@ struct SettingsView: View {
 
     private func detectedToggle(_ id: String, title: String, badge: String, note: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Toggle(title, isOn: binding(for: id))
-                Spacer(minLength: 8)
+            HStack(alignment: .center, spacing: 8) {
+                Toggle("", isOn: binding(for: id))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                Text(title)
+                    .lineLimit(1)
                 Text(store.isDetecting ? "…" : badge)
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.secondary.opacity(0.12)))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
             }
             helper(note)
         }
@@ -283,6 +308,7 @@ private struct AddVendorSheet: View {
     @State private var endpointURL = ""
     @State private var balancePath = ""
     @State private var currencyLabel = ""
+    @State private var searchTerm = ""
     @State private var apiKey = ""
     @State private var formError = ""
 
@@ -363,6 +389,11 @@ private struct AddVendorSheet: View {
 
                 if selectedKind == .xaiBalance {
                     TextField("Team ID", text: $teamID, prompt: Text("Team ID"))
+                        .textFieldStyle(.roundedBorder)
+                }
+
+                if selectedKind == .cursorTeams {
+                    TextField("Seat filter", text: $searchTerm, prompt: Text("Optional"))
                         .textFieldStyle(.roundedBorder)
                 }
 
@@ -448,6 +479,7 @@ private struct AddVendorSheet: View {
         endpointURL = existing.endpointURL
         balancePath = existing.balancePath
         currencyLabel = existing.currencyLabel
+        searchTerm = existing.searchTerm
     }
 
     private func saveVendor() {
@@ -482,6 +514,7 @@ private struct AddVendorSheet: View {
         vendor.endpointURL = endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.balancePath = balancePath.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.currencyLabel = currencyLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.searchTerm = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.enabled = true
         store.settings.upsertVendor(vendor)
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
