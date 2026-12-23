@@ -41,30 +41,30 @@ final class UsageStore {
         let transport = self.transport
         let credentials = self.credentials
         let previous = self.snapshot
-        refreshTask = Task.detached(priority: .utility) { [weak self] in
-            let providers = ProviderCatalog.makeEnabled(
-                settings: settings,
-                credentials: credentials,
-                transport: transport,
-                storage: storage
-            )
-            let next = await RefreshEngine().refresh(providers: providers, previous: previous)
-            guard !Task.isCancelled else { return }
-            try? JSONFileStore.save(next, to: storage.snapshot)
-            await MainActor.run {
-                guard let self else { return }
-                self.snapshot = next
-                self.isRefreshing = false
-                let failed = next.accounts.contains { $0.status == .error }
-                self.lastError = failed ? "Some accounts failed to refresh." : nil
-                let stale = RefreshPolicy.isStale(
-                    updatedAt: next.updatedAt,
-                    interval: RefreshPolicy.intervalSeconds(settings.refreshIntervalSeconds)
+        refreshTask = Task { [weak self] in
+            let next = await Task.detached(priority: .utility) {
+                let providers = ProviderCatalog.makeEnabled(
+                    settings: settings,
+                    credentials: credentials,
+                    transport: transport,
+                    storage: storage
                 )
-                self.statusLine = Self.updatedLine(next.updatedAt, stale: stale)
-                BudgetNotifier.notifyIfNeeded(snapshot: next, settings: settings)
-                NSAppDelegate.shared?.updateStatusTitle()
-            }
+                let snapshot = await RefreshEngine().refresh(providers: providers, previous: previous)
+                try? JSONFileStore.save(snapshot, to: storage.snapshot)
+                return snapshot
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.snapshot = next
+            self.isRefreshing = false
+            let failed = next.accounts.contains { $0.status == .error }
+            self.lastError = failed ? "Some accounts failed to refresh." : nil
+            let stale = RefreshPolicy.isStale(
+                updatedAt: next.updatedAt,
+                interval: RefreshPolicy.intervalSeconds(settings.refreshIntervalSeconds)
+            )
+            self.statusLine = Self.updatedLine(next.updatedAt, stale: stale)
+            BudgetNotifier.notifyIfNeeded(snapshot: next, settings: settings)
+            NSAppDelegate.shared?.updateStatusTitle()
         }
     }
 

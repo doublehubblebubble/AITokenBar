@@ -130,16 +130,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.refreshTimer?.invalidate()
-            self?.refreshTimer = nil
+            Task { @MainActor in
+                self?.refreshTimer?.invalidate()
+                self?.refreshTimer = nil
+            }
         }
         wakeObserver = center.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.scheduleTimer()
-            self?.store.refresh()
+            Task { @MainActor in
+                self?.scheduleTimer()
+                self?.store.refresh()
+            }
         }
     }
 }
